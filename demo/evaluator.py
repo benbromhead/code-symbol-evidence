@@ -22,6 +22,9 @@ from .receipts import EvidenceReceipt, verify_receipt
 class AcceptableEvidence:
     path: str
     required_substrings: tuple[str, ...]
+    line_start: int | None = None
+    line_end: int | None = None
+    key_substrings: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -74,6 +77,9 @@ class CaseMetricRow:
     cited_lines: str | None
     answer: str | None
     receipt: dict[str, Any]
+    evidence_receipts: tuple[dict[str, Any], ...] = ()
+    api_status: str | None = None
+    diagnostics_note: str | None = None
     validation_errors: tuple[str, ...] = ()
     error_message: str | None = None
 
@@ -91,6 +97,9 @@ def load_gold(fixtures_dir: Path | None = None) -> dict[str, GoldCase]:
             AcceptableEvidence(
                 path=str(ev["path"]),
                 required_substrings=tuple(str(s) for s in ev["required_substrings"]),
+                line_start=ev.get("line_start"),
+                line_end=ev.get("line_end"),
+                key_substrings=tuple(str(s) for s in ev.get("key_substrings", ())),
             )
             for ev in item["acceptable_evidence"]
         )
@@ -109,11 +118,34 @@ def load_gold(fixtures_dir: Path | None = None) -> dict[str, GoldCase]:
     return gold
 
 
+def _overlaps_acceptable_lines(
+    receipt: EvidenceReceipt, acceptable: AcceptableEvidence
+) -> bool:
+    if receipt.path != acceptable.path:
+        return False
+    if acceptable.line_start is None or acceptable.line_end is None:
+        return True
+    if receipt.line_start is None or receipt.line_end is None:
+        return False
+    return (
+        receipt.line_start <= acceptable.line_end
+        and receipt.line_end >= acceptable.line_start
+    )
+
+
 def _matches_acceptable_evidence(receipt: EvidenceReceipt, gold: GoldCase) -> bool:
     quoted = receipt.quoted_text or ""
     for acceptable in gold.acceptable_evidence:
-        if receipt.path == acceptable.path and all(
-            sub in quoted for sub in acceptable.required_substrings
+        if receipt.path != acceptable.path:
+            continue
+        if all(sub in quoted for sub in acceptable.required_substrings):
+            return True
+        if (
+            acceptable.line_start is not None
+            and acceptable.line_end is not None
+            and acceptable.key_substrings
+            and _overlaps_acceptable_lines(receipt, acceptable)
+            and any(sub in quoted for sub in acceptable.key_substrings)
         ):
             return True
     return False
@@ -144,11 +176,25 @@ def evaluate_case(
     output_tokens: int | None = None,
     selector_tokens: int | None = None,
     measured_cost: float | None = None,
+    evidence_receipts: tuple[EvidenceReceipt, ...] = (),
+    evidence_docs_by_id: dict[str, RepoFile] | None = None,
+    api_status: str | None = None,
+    diagnostics_note: str | None = None,
     error_message: str | None = None,
 ) -> CaseMetricRow:
     """Evaluate a single arm output against gold, separating slice, symbol, evidence, and abstention."""
     submitted_text = submitted_doc.text if submitted_doc is not None else None
     validation = verify_receipt(receipt, submitted_text)
+
+    validation_reasons: list[str] = list(validation.reasons)
+    ev_docs = evidence_docs_by_id or {}
+    evidence_all_valid = True
+    for ev_rec in evidence_receipts:
+        ev_doc = ev_docs.get(ev_rec.source_id or "") if ev_rec.source_id else None
+        ev_val = verify_receipt(ev_rec, ev_doc.text if ev_doc is not None else None)
+        if not ev_val.is_valid:
+            evidence_all_valid = False
+            validation_reasons.extend(f"evidence: {reason}" for reason in ev_val.reasons)
 
     cited_lines: str | None = None
     if receipt.line_start is not None and receipt.line_end is not None:
@@ -180,8 +226,9 @@ def evaluate_case(
             outcome = "false_abstention"
             right_evidence = False
     else:
-        valid_span = validation.is_valid
-        if not validation.is_valid:
+        all_valid = validation.is_valid and evidence_all_valid
+        valid_span = all_valid
+        if not all_valid:
             outcome = "invalid_span"
             right_evidence = False
         elif gold.expected_status == "abstained":
@@ -191,17 +238,31 @@ def evaluate_case(
             outcome = "correct_evidence"
             right_evidence = True
         else:
-            outcome = "wrong_evidence"
-            right_evidence = False
-            if (
-                gold.entry_symbol_path is not None
-                and receipt.path == gold.entry_symbol_path
-                and (
-                    gold.entry_symbol_substring is None
-                    or gold.entry_symbol_substring in (receipt.quoted_text or "")
-                )
-            ):
-                found_right_symbol_only = True
+            # Surrounding evidence spans may substantiate a tight primary span only when
+            # the primary span itself lands on the exact gold file and target line range.
+            primary_on_target = any(
+                _overlaps_acceptable_lines(receipt, acc)
+                for acc in gold.acceptable_evidence
+            )
+            matched_via_evidence = primary_on_target and any(
+                ev.path == receipt.path and _matches_acceptable_evidence(ev, gold)
+                for ev in evidence_receipts
+            )
+            if matched_via_evidence:
+                outcome = "correct_evidence"
+                right_evidence = True
+            else:
+                outcome = "wrong_evidence"
+                right_evidence = False
+                if (
+                    gold.entry_symbol_path is not None
+                    and receipt.path == gold.entry_symbol_path
+                    and (
+                        gold.entry_symbol_substring is None
+                        or gold.entry_symbol_substring in (receipt.quoted_text or "")
+                    )
+                ):
+                    found_right_symbol_only = True
 
     return CaseMetricRow(
         case_id=case_id,
@@ -234,7 +295,10 @@ def evaluate_case(
         cited_lines=cited_lines,
         answer=answer,
         receipt=receipt.to_dict(),
-        validation_errors=validation.reasons,
+        evidence_receipts=tuple(ev.to_dict() for ev in evidence_receipts),
+        api_status=api_status,
+        diagnostics_note=diagnostics_note,
+        validation_errors=tuple(validation_reasons),
         error_message=error_message,
     )
 

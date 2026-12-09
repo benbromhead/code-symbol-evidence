@@ -121,7 +121,16 @@ def test_live_client_parsing_error_separation_and_secret_redaction() -> None:
     end = start + len(quote)
     client = LaniusClient(cfg)
 
-    # Verified 200 answered payload
+    payload = client.build_request_payload("stacking?", [doc])
+    assert payload["return_evidence"] is True
+
+    # Verified 200 answered payload with both atomic span and surrounding evidence span
+    ev_quote = (
+        '    if tier == "enterprise" and not ALLOW_COUPON_STACKING_FOR_ENTERPRISE:\n'
+        "        chosen = max(tier_discount, coupon_discount)"
+    )
+    ev_start = doc.text.index(ev_quote)
+    ev_end = ev_start + len(ev_quote)
     ok = client.parse_response(
         data={
             "request_id": "req_01ok",
@@ -137,6 +146,14 @@ def test_live_client_parsing_error_separation_and_secret_redaction() -> None:
                     "end": end,
                     "text": quote,
                     "score": 0.98,
+                }
+            ],
+            "evidence": [
+                {
+                    "source_id": doc.source_id,
+                    "start": ev_start,
+                    "end": ev_end,
+                    "text": ev_quote,
                 }
             ],
             "diagnostics": {"latency_ms": 62.5},
@@ -157,6 +174,9 @@ def test_live_client_parsing_error_separation_and_secret_redaction() -> None:
     assert ok.selector_tokens == 520
     assert ok.measured_cost == 0.0000156
     assert ok.receipt.line_start == 24
+    assert len(ok.evidence_receipts) == 1
+    assert ok.evidence_receipts[0].quoted_text == ev_quote
+    assert (ok.evidence_receipts[0].line_start, ok.evidence_receipts[0].line_end) == (24, 25)
 
     # Clean abstention on empty/insufficient with zero spans
     abstained = client.parse_response(
@@ -174,6 +194,13 @@ def test_live_client_parsing_error_separation_and_secret_redaction() -> None:
     )
     assert bad_status.receipt.status == "error"
 
+    explicit_error = client.parse_response(
+        data={"request_id": "req_03b", "model": "osp-gen1", "status": "error", "spans": []},
+        docs_by_id={doc.source_id: doc},
+        end_to_end_ms=40.0,
+    )
+    assert explicit_error.receipt.status == "error"
+
     # "answered" with zero spans MUST be status="error", NOT "abstained"
     empty_answered = client.parse_response(
         data={"request_id": "req_04", "model": "osp-gen1", "status": "answered", "spans": []},
@@ -182,15 +209,20 @@ def test_live_client_parsing_error_separation_and_secret_redaction() -> None:
     )
     assert empty_answered.receipt.status == "error"
 
-    # "empty" with stray spans MUST be status="error"
+    # "empty" / "insufficient" with a trailing low-confidence span MUST abstain cleanly
     stray_empty = client.parse_response(
         data={
             "request_id": "req_05",
             "model": "osp-gen1",
             "status": "empty",
             "spans": [{"source_id": doc.source_id, "start": start, "end": end, "text": quote}],
+            "evidence": [{"source_id": doc.source_id, "start": ev_start, "end": ev_end, "text": ev_quote}],
         },
         docs_by_id={doc.source_id: doc},
         end_to_end_ms=40.0,
     )
-    assert stray_empty.receipt.status == "error"
+    assert stray_empty.receipt.status == "abstained"
+    assert stray_empty.error_message is None
+    assert stray_empty.api_status == "empty"
+    assert stray_empty.diagnostics_note is not None
+    assert "empty" in stray_empty.diagnostics_note

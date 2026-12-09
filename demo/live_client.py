@@ -60,6 +60,8 @@ class LiveExtractResult:
     provider_latency_ms: float | None
     selector_tokens: int | None
     measured_cost: float | None
+    evidence_receipts: tuple[EvidenceReceipt, ...] = ()
+    diagnostics_note: str | None = None
     error_message: str | None = None
 
 
@@ -250,24 +252,19 @@ class LaniusClient:
             float(amount_nano) / 1_000_000_000.0 if amount_nano is not None else None
         )
 
-        spans = data.get("spans") or []
-        evidence_spans = data.get("evidence") or []
-        candidate_spans = spans if spans else evidence_spans
+        raw_spans = data.get("spans")
+        spans = list(raw_spans) if isinstance(raw_spans, list) else []
+        raw_evidence = data.get("evidence")
+        evidence_spans = list(raw_evidence) if isinstance(raw_evidence, list) else []
 
-        # Keep explicit API errors and unexpected status/span mismatches distinct from abstentions.
+        # When the API reports empty/insufficient, treat cleanly as abstained even if
+        # a low-confidence trailing span or evidence span was attached.
         if api_status in {"empty", "insufficient"}:
-            if candidate_spans:
-                return LiveExtractResult(
-                    receipt=build_receipt(status="error"),
-                    answer=None,
-                    request_id=request_id,
-                    model=model,
-                    api_status=api_status,
-                    end_to_end_ms=end_to_end_ms,
-                    provider_latency_ms=provider_latency_ms,
-                    selector_tokens=selector_tokens,
-                    measured_cost=measured_cost,
-                    error_message=f"API status {api_status!r} unexpectedly returned spans",
+            note: str | None = None
+            if spans or evidence_spans:
+                note = (
+                    f"API status={api_status!r} treated as abstained "
+                    f"(discarded {len(spans)} trailing span(s), {len(evidence_spans)} evidence span(s))"
                 )
             return LiveExtractResult(
                 receipt=build_receipt(status="abstained"),
@@ -279,6 +276,7 @@ class LaniusClient:
                 provider_latency_ms=provider_latency_ms,
                 selector_tokens=selector_tokens,
                 measured_cost=measured_cost,
+                diagnostics_note=note,
             )
 
         if api_status == "partial":
@@ -308,7 +306,7 @@ class LaniusClient:
                 error_message=f"Unexpected Lanius API status: {api_status!r}",
             )
 
-        if not candidate_spans:
+        if not spans:
             return LiveExtractResult(
                 receipt=build_receipt(status="error"),
                 answer=None,
@@ -322,40 +320,46 @@ class LaniusClient:
                 error_message="API status 'answered' returned zero spans",
             )
 
-        primary = candidate_spans[0]
-        source_id = primary.get("source_id")
-        doc = docs_by_id.get(source_id)
-        if doc is None:
-            return LiveExtractResult(
-                receipt=build_receipt(
+        def _span_to_receipt(sp: dict[str, Any]) -> tuple[EvidenceReceipt, str | None]:
+            sid = sp.get("source_id")
+            src_doc = docs_by_id.get(sid)
+            if src_doc is None:
+                return (
+                    build_receipt(
+                        status="answered",
+                        source_id=sid,
+                        start=sp.get("start"),
+                        end=sp.get("end"),
+                        quoted_text=sp.get("text"),
+                    ),
+                    f"Returned source_id {sid!r} was not in submitted sources",
+                )
+            return (
+                build_receipt(
                     status="answered",
-                    source_id=source_id,
-                    start=primary.get("start"),
-                    end=primary.get("end"),
-                    quoted_text=primary.get("text"),
+                    submitted_text=src_doc.text,
+                    source_id=src_doc.source_id,
+                    repo=src_doc.repo,
+                    commit=src_doc.commit,
+                    path=src_doc.path,
+                    start=sp.get("start"),
+                    end=sp.get("end"),
+                    quoted_text=sp.get("text"),
                 ),
-                answer=primary.get("text"),
-                request_id=request_id,
-                model=model,
-                api_status=api_status,
-                end_to_end_ms=end_to_end_ms,
-                provider_latency_ms=provider_latency_ms,
-                selector_tokens=selector_tokens,
-                measured_cost=measured_cost,
-                error_message=f"Returned source_id {source_id!r} was not in submitted sources",
+                None,
             )
 
-        receipt = build_receipt(
-            status="answered",
-            submitted_text=doc.text,
-            source_id=doc.source_id,
-            repo=doc.repo,
-            commit=doc.commit,
-            path=doc.path,
-            start=primary.get("start"),
-            end=primary.get("end"),
-            quoted_text=primary.get("text"),
-        )
+        primary = spans[0]
+        receipt, primary_err = _span_to_receipt(primary)
+        ev_receipts: list[EvidenceReceipt] = []
+        ev_errors: list[str] = []
+        for ev_sp in evidence_spans:
+            ev_rec, ev_err = _span_to_receipt(ev_sp)
+            ev_receipts.append(ev_rec)
+            if ev_err is not None:
+                ev_errors.append(ev_err)
+
+        combined_err = primary_err or (ev_errors[0] if ev_errors else None)
         return LiveExtractResult(
             receipt=receipt,
             answer=primary.get("text"),
@@ -366,4 +370,6 @@ class LaniusClient:
             provider_latency_ms=provider_latency_ms,
             selector_tokens=selector_tokens,
             measured_cost=measured_cost,
+            evidence_receipts=tuple(ev_receipts),
+            error_message=combined_err,
         )

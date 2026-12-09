@@ -1,0 +1,79 @@
+====================================================================================
+code-symbol-evidence | variant=ast | mode=live (LIVE LANIUS API RUN; live executed)
+====================================================================================
+Repo:      local-fixture/payflow-service @ c60f4a19e2d8
+Condition: controlled live run (deterministic lexical/AST baselines + Lanius /v1/extract selector model=osp-gen1, effort=auto)
+Offsets:   CRLF/CR converted to LF (\n); UTF-8 decoded; offsets in Unicode code points (Python str index)
+
+Arm Comparison Summary (Pattern vs. Semantic Scored Separately):
+Arm                   Pattern  Semantic  Overall  ValidSpan  SymOnly  ToolCalls  SelCalls  SelChars
+---------------------------------------------------------------------------------------------------
+lexical-grep              0/3       1/3      1/6        5/5        0          6         0         0
+ast-structural            3/3       1/3      4/6        5/5        2          6         0         0
+ast-plus-selector         2/3       3/3      5/6        5/5        0         12         6     13688
+
+Cases Where Cheaper Deterministic Baseline Wins (Selector Loses on Overhead):
+  - case-01-pattern-legacy-call [pattern]: ast-structural wins — Matched accuracy (correct_evidence) with 1 tool call / 0 selector calls vs. 2 tool calls / 1 selector call (2607 selector input chars).
+  - case-02-pattern-ts-fetch-retries [pattern]: ast-structural wins — Matched accuracy (correct_evidence) with 1 tool call / 0 selector calls vs. 2 tool calls / 1 selector call (653 selector input chars).
+  - case-03-pattern-scoped-symbol [pattern]: ast-structural wins — Matched accuracy (correct_evidence) with 1 tool call / 0 selector calls vs. 2 tool calls / 1 selector call (2607 selector input chars).
+  - case-06-semantic-absent-tax-exemption [semantic]: ast-structural wins — Matched accuracy (correct_abstention) with 1 tool call / 0 selector calls vs. 2 tool calls / 1 selector call (2607 selector input chars).
+
+Per-Case Outcomes:
+  case-01-pattern-legacy-call [pattern]:
+    - lexical-grep       outcome=wrong_evidence       valid_span=True  right_evid=False sel_calls=0 | generated/billing/discount_pb_stub.py:L6
+    - ast-structural     outcome=correct_evidence     valid_span=True  right_evid=True  sel_calls=0 | src/billing/discount.py:L46
+    - ast-plus-selector  outcome=wrong_evidence       valid_span=True  right_evid=False sel_calls=1 | src/billing/discount.py:L32
+  case-02-pattern-ts-fetch-retries [pattern]:
+    - lexical-grep       outcome=wrong_evidence       valid_span=True  right_evid=False sel_calls=0 | generated/web/discount.gen.ts:L8
+    - ast-structural     outcome=correct_evidence     valid_span=True  right_evid=True  sel_calls=0 | web/checkout/discount.ts:L20
+    - ast-plus-selector  outcome=correct_evidence     valid_span=True  right_evid=True  sel_calls=1 | web/checkout/discount.ts:L20
+  case-03-pattern-scoped-symbol [pattern]:
+    - lexical-grep       outcome=wrong_evidence       valid_span=True  right_evid=False sel_calls=0 | generated/billing/discount_pb_stub.py:L9-L14
+    - ast-structural     outcome=correct_evidence     valid_span=True  right_evid=True  sel_calls=0 | src/billing/discount.py:L14-L19
+    - ast-plus-selector  outcome=correct_evidence     valid_span=True  right_evid=True  sel_calls=1 | src/billing/discount.py:L15-L17
+  case-04-semantic-coupon-stacking [semantic]:
+    - lexical-grep       outcome=wrong_evidence       valid_span=True  right_evid=False sel_calls=0 | src/analytics/discount.py:L17
+    - ast-structural     outcome=wrong_evidence       valid_span=True  right_evid=False sel_calls=0 | src/billing/discount.py:L14-L19 [right symbol, wrong lines]
+    - ast-plus-selector  outcome=correct_evidence     valid_span=True  right_evid=True  sel_calls=1 | src/billing/policy.py:L25
+  case-05-semantic-settlement-floor [semantic]:
+    - lexical-grep       outcome=wrong_evidence       valid_span=True  right_evid=False sel_calls=0 | src/billing/discount.py:L13
+    - ast-structural     outcome=wrong_evidence       valid_span=True  right_evid=False sel_calls=0 | src/billing/discount.py:L45 [right symbol, wrong lines]
+    - ast-plus-selector  outcome=correct_evidence     valid_span=True  right_evid=True  sel_calls=1 | src/billing/policy.py:L36
+  case-06-semantic-absent-tax-exemption [semantic]:
+    - lexical-grep       outcome=correct_abstention   valid_span=None  right_evid=None  sel_calls=0 | no span (abstained)
+    - ast-structural     outcome=correct_abstention   valid_span=None  right_evid=None  sel_calls=0 | no span (abstained)
+    - ast-plus-selector  outcome=correct_abstention   valid_span=None  right_evid=None  sel_calls=1 | no span (abstained)
+
+Sample Verified Receipts (AST Wins vs. Symbol-Only Failure vs. Cross-File Span):
+  [FAILURE — lexical-grep hits generated string literal (valid slice, wrong evidence)]
+    case=case-01-pattern-legacy-call | arm=lexical-grep | outcome=wrong_evidence | valid_span=True | right_evidence=False
+    identity: local-fixture/payflow-service@c60f4a19e2d8 generated/billing/discount_pb_stub.py L6 offsets=[186, 210) sha256=a378f89c6a02adb6...
+    quote:
+      | legacy_charge(net_cents)
+  [AST WINS — deterministic Python AST answers directly with 0 selector calls]
+    case=case-01-pattern-legacy-call | arm=ast-structural | outcome=correct_evidence | valid_span=True | right_evidence=True
+    identity: local-fixture/payflow-service@c60f4a19e2d8 src/billing/discount.py L46 offsets=[1489, 1532) sha256=54c07880f39430dd...
+    quote:
+      | legacy_charge(net_cents, currency=currency)
+  [SYMBOL-ONLY FAILURE — AST finds right entry symbol (discount.py) but misses policy branch]
+    case=case-04-semantic-coupon-stacking | arm=ast-structural | outcome=wrong_evidence | valid_span=True | right_evidence=False
+    identity: local-fixture/payflow-service@c60f4a19e2d8 src/billing/discount.py L14-L19 offsets=[490, 615) sha256=54c07880f39430dd...
+    quote:
+      | def compute_discount(
+      |     subtotal_cents: int,
+      |     *,
+      |     tier: str = "standard",
+      |     coupon_applied: bool = False,
+      | ) -> int:
+  [CROSS-FILE SUCCESS — AST fixes candidates, selector extracts exact lines in policy.py]
+    case=case-04-semantic-coupon-stacking | arm=ast-plus-selector | outcome=correct_evidence | valid_span=True | right_evidence=True
+    candidates: ['src/billing/discount.py', 'src/billing/policy.py'] (set_sha256=2fee6d96eb6a...)
+    identity: local-fixture/payflow-service@c60f4a19e2d8 src/billing/policy.py L25 offsets=[647, 691) sha256=9fdd61c8b18d060d...
+    quote:
+      | chosen = max(tier_discount, coupon_discount)
+  [ABSTENTION — VAT reverse-charge does not exist in fixture repo]
+    case=case-06-semantic-absent-tax-exemption | arm=ast-plus-selector | outcome=correct_abstention | valid_span=None | right_evidence=None
+    candidates: ['src/billing/discount.py', 'src/billing/policy.py'] (set_sha256=2fee6d96eb6a...)
+    identity: local-fixture/payflow-service@c60f4a19e2d8 | status=abstained
+
+NOTE: Live Lanius API selector run executed. Provider compute latency and billing tokens/cost are recorded separately from client end-to-end latency in JSON output.

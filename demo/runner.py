@@ -243,6 +243,10 @@ def run_benchmark(
                             "candidate_set_sha256": candidate_sha,
                             "selector_tokens": live_res.selector_tokens,
                             "measured_cost": live_res.measured_cost,
+                            "evidence_receipts": live_res.evidence_receipts,
+                            "evidence_docs_by_id": by_id,
+                            "api_status": live_res.api_status,
+                            "diagnostics_note": live_res.diagnostics_note,
                             "error_message": live_res.error_message,
                         }
                     )
@@ -275,6 +279,10 @@ def run_benchmark(
             output_tokens=None,
             selector_tokens=item["selector_tokens"],
             measured_cost=item["measured_cost"],
+            evidence_receipts=item.get("evidence_receipts", ()),
+            evidence_docs_by_id=item.get("evidence_docs_by_id"),
+            api_status=item.get("api_status"),
+            diagnostics_note=item.get("diagnostics_note"),
             error_message=item["error_message"],
         )
         rows.append(row)

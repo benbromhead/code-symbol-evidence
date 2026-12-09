@@ -470,13 +470,29 @@ export function SplitChartsSection({ results, onSelectCase }: SplitChartsSection
         </div>
         <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] text-slate-600">
           <span>
-            selector_tokens: <strong className="text-slate-900">N/A (null)</strong>
+            selector_tokens:{' '}
+            <strong className={sel.overall.total_selector_tokens !== null ? 'text-emerald-700' : 'text-slate-900'}>
+              {sel.overall.total_selector_tokens !== null
+                ? sel.overall.total_selector_tokens.toLocaleString()
+                : 'N/A (null)'}
+            </strong>
           </span>
           <span>
-            measured_cost: <strong className="text-slate-900">N/A (null)</strong>
+            measured_cost:{' '}
+            <strong className={sel.overall.total_measured_cost !== null ? 'text-emerald-700' : 'text-slate-900'}>
+              {sel.overall.total_measured_cost !== null
+                ? `$${sel.overall.total_measured_cost.toFixed(6)}`
+                : 'N/A (null)'}
+            </strong>
           </span>
-          <span className="rounded bg-amber-50 px-1.5 py-0.5 font-sans font-semibold text-amber-800 ring-1 ring-amber-200">
-            live_api_executed: false
+          <span
+            className={`rounded px-1.5 py-0.5 font-sans font-semibold ring-1 ${
+              results.live_api_executed
+                ? 'bg-emerald-50 text-emerald-800 ring-emerald-200'
+                : 'bg-amber-50 text-amber-800 ring-amber-200'
+            }`}
+          >
+            live_api_executed: {String(results.live_api_executed)}
           </span>
         </div>
       </div>

@@ -6,22 +6,43 @@ import {
   Code2,
   GitCommitHorizontal,
   Layers,
+  Radio,
   ShieldAlert,
 } from 'lucide-react';
 import { EncodingOffsetStrip } from './components/EncodingOffsetStrip';
 import { RepoCaseExplorer } from './components/RepoCaseExplorer';
 import { SplitChartsSection } from './components/SplitChartsSection';
+import type { CaseArmResult, FixtureReplayResults, ReportMode } from './types/dataset';
 
 export function App() {
+  const [reportMode, setReportMode] = useState<ReportMode>('live');
   // Default to case-04 (signature cross-file semantic case showing all 3 arm behaviors)
   const [selectedCaseId, setSelectedCaseId] = useState<string>(
     'case-04-semantic-coupon-stacking',
   );
 
-  const { manifest, results, repoFiles } = DEMO_DATASET;
-  const astSummary = results.summary['ast-structural'];
-  const selSummary = results.summary['ast-plus-selector'];
+  const { manifest, repoFiles } = DEMO_DATASET;
+  const activeResults: FixtureReplayResults =
+    reportMode === 'live' ? DEMO_DATASET.liveResults : DEMO_DATASET.results;
+  const activeDataset = { ...DEMO_DATASET, results: activeResults };
+  const isLive = reportMode === 'live';
+  const runDate = activeResults.executed_at_utc.slice(0, 10);
+
+  const astSummary = activeResults.summary['ast-structural'];
+  const selSummary = activeResults.summary['ast-plus-selector'];
   const discountPyText = repoFiles['src/billing/discount.py'] ?? '';
+
+  const selRows: CaseArmResult[] = activeResults.cases.filter(
+    (c: CaseArmResult) => c.arm === 'ast-plus-selector',
+  );
+  const totalProviderMs = selRows.reduce(
+    (acc: number, r: CaseArmResult) => acc + (r.provider_latency_ms ?? 0),
+    0,
+  );
+  const totalE2eMs = selRows.reduce(
+    (acc: number, r: CaseArmResult) => acc + r.end_to_end_ms,
+    0,
+  );
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
@@ -48,15 +69,54 @@ export function App() {
             </div>
           </div>
 
-          {/* Honest Replay Badge */}
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              role="status"
-              className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-bold tracking-wide text-amber-900 shadow-2xs"
+          {/* Dataset Toggle + Status Badge */}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div
+              role="group"
+              aria-label="Benchmark dataset source"
+              className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-xs font-medium"
             >
-              <AlertCircle className="h-3.5 w-3.5 text-amber-600" />
-              SYNTHETIC FIXTURE REPLAY · LIVE NOT RUN
-            </span>
+              <button
+                type="button"
+                onClick={() => setReportMode('live')}
+                className={`rounded-md px-2.5 py-1 transition ${
+                  isLive
+                    ? 'bg-emerald-700 text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Live osp-gen1 (2026-12-09)
+              </button>
+              <button
+                type="button"
+                onClick={() => setReportMode('fixture')}
+                className={`rounded-md px-2.5 py-1 transition ${
+                  !isLive
+                    ? 'bg-amber-600 text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Synthetic Fixture
+              </button>
+            </div>
+
+            {isLive ? (
+              <span
+                role="status"
+                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-xs font-bold tracking-wide text-emerald-900 shadow-2xs"
+              >
+                <Radio className="h-3.5 w-3.5 text-emerald-600" />
+                LIVE RUN · osp-gen1 · {runDate}
+              </span>
+            ) : (
+              <span
+                role="status"
+                className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-bold tracking-wide text-amber-900 shadow-2xs"
+              >
+                <AlertCircle className="h-3.5 w-3.5 text-amber-600" />
+                SYNTHETIC FIXTURE REPLAY · LIVE NOT RUN
+              </span>
+            )}
           </div>
         </div>
       </header>
@@ -74,10 +134,14 @@ export function App() {
               <span className="font-mono text-2xl font-bold text-emerald-700">
                 {astSummary.pattern.overall_pass_count}/{astSummary.pattern.total_cases}
               </span>
-              <span className="text-xs font-medium text-slate-600">0 selector calls</span>
+              <span className="text-xs font-medium text-slate-600">
+                vs {selSummary.pattern.overall_pass_count}/{selSummary.pattern.total_cases} AST+Sel
+              </span>
             </div>
             <p className="mt-1 text-[11px] text-slate-500">
-              Deterministic AST beats selector on all 3 pattern cases &amp; absent case
+              {isLive
+                ? 'Deterministic AST beats live selector on C01 (legacy_charge) with 0 selector calls'
+                : 'Deterministic AST beats selector on all 3 pattern cases & absent case'}
             </p>
           </div>
 
@@ -117,22 +181,44 @@ export function App() {
 
           <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
             <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-              <span>Live Tokens / Measured Cost</span>
-              <AlertCircle className="h-4 w-4 text-slate-400" />
+              <span>{isLive ? 'Live Usage (osp-gen1)' : 'Live Tokens / Measured Cost'}</span>
+              {isLive ? (
+                <Radio className="h-4 w-4 text-emerald-600" />
+              ) : (
+                <AlertCircle className="h-4 w-4 text-slate-400" />
+              )}
             </div>
-            <div className="mt-1.5 flex items-baseline gap-2">
-              <span className="font-mono text-2xl font-bold text-slate-700">N/A</span>
-              <span className="font-mono text-xs text-slate-500">(null · offline replay)</span>
-            </div>
-            <p className="mt-1 text-[11px] text-slate-500">
-              Unmeasured live API fields remain <code>null</code>; no synthetic cost claims
-            </p>
+            {isLive && selSummary.overall.total_selector_tokens !== null ? (
+              <>
+                <div className="mt-1.5 flex items-baseline gap-2">
+                  <span className="font-mono text-2xl font-bold text-emerald-700">
+                    {selSummary.overall.total_selector_tokens.toLocaleString()} tok
+                  </span>
+                  <span className="font-mono text-xs font-semibold text-slate-700">
+                    ${selSummary.overall.total_measured_cost?.toFixed(6) ?? '—'}
+                  </span>
+                </div>
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Provider: {totalProviderMs.toFixed(0)} ms · E2E: {(totalE2eMs / 1000).toFixed(2)} s · Overall {selSummary.overall.overall_pass_count}/6
+                </p>
+              </>
+            ) : (
+              <>
+                <div className="mt-1.5 flex items-baseline gap-2">
+                  <span className="font-mono text-2xl font-bold text-slate-700">N/A</span>
+                  <span className="font-mono text-xs text-slate-500">(null · offline replay)</span>
+                </div>
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Unmeasured live API fields remain <code>null</code>; no synthetic cost claims
+                </p>
+              </>
+            )}
           </div>
         </section>
 
         {/* Section 1: Pattern vs Semantic Split & Overhead Charts */}
         <SplitChartsSection
-          results={results}
+          results={activeResults}
           onSelectCase={(caseId) => {
             setSelectedCaseId(caseId);
             const el = document.getElementById('repo-case-explorer');
@@ -143,7 +229,7 @@ export function App() {
         {/* Section 2: Interactive Synthetic Repo & Candidate-Set Narrowing Explorer */}
         <div id="repo-case-explorer">
           <RepoCaseExplorer
-            dataset={DEMO_DATASET}
+            dataset={activeDataset}
             selectedCaseId={selectedCaseId}
             onSelectCase={setSelectedCaseId}
           />
@@ -157,11 +243,12 @@ export function App() {
       <footer className="mt-8 border-t border-slate-200 bg-white">
         <div className="mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-2 px-6 py-4 text-xs text-slate-500">
           <div>
-            <strong>code-symbol-evidence</strong> · 100% static offline bundle · Fixture{' '}
-            <code className="font-mono">{manifest.fixture_id}</code> · {results.condition}
+            <strong>code-symbol-evidence</strong> · Static bundle · Fixture{' '}
+            <code className="font-mono">{manifest.fixture_id}</code> · {activeResults.condition}
           </div>
           <div className="font-mono text-[11px] text-slate-400">
-            Code: MIT · Synthetic Fixtures: CC0 1.0 · Live API: not run
+            Code: MIT · Synthetic Fixtures: CC0 1.0 · Live API:{' '}
+            {isLive ? `osp-gen1 (${runDate})` : 'not run'}
           </div>
         </div>
       </footer>

@@ -34,6 +34,7 @@ function demoDatasetPlugin(): Plugin {
       const goldPath = path.join(REPO_ROOT, 'fixtures', 'gold.json');
       const replayPath = path.join(REPO_ROOT, 'fixtures', 'selector_replay.json');
       const resultsPath = path.join(REPO_ROOT, 'examples', 'fixture_replay_results.json');
+      const liveResultsPath = path.join(REPO_ROOT, 'examples', 'live_osp_gen1_report.json');
 
       const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8')) as {
         files: Array<{ path: string }>;
@@ -41,6 +42,7 @@ function demoDatasetPlugin(): Plugin {
       const gold = JSON.parse(fs.readFileSync(goldPath, 'utf-8'));
       const selectorReplay = JSON.parse(fs.readFileSync(replayPath, 'utf-8'));
       const results = JSON.parse(fs.readFileSync(resultsPath, 'utf-8'));
+      const liveResults = JSON.parse(fs.readFileSync(liveResultsPath, 'utf-8'));
 
       const repoFiles: Record<string, string> = {};
       for (const fileMeta of manifest.files) {
@@ -53,6 +55,7 @@ function demoDatasetPlugin(): Plugin {
         gold,
         selectorReplay,
         results,
+        liveResults,
         repoFiles,
       };
 

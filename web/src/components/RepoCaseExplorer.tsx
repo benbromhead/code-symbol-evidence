@@ -57,7 +57,7 @@ const ARM_STYLES: Record<
   },
   'ast-plus-selector': {
     label: 'ast-plus-selector',
-    subtitle: 'AST candidate narrowing + synthetic fixture selector',
+    subtitle: 'AST candidate narrowing + evidence selector',
     dot: 'bg-indigo-600',
     highlightBg: 'bg-indigo-100/95 text-indigo-950',
     highlightBorder: 'border-indigo-500',
@@ -521,7 +521,21 @@ export function RepoCaseExplorer({
                     </div>
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-slate-400">live tokens/cost:</span>
-                      <span className="text-slate-500">N/A (null)</span>
+                      <span
+                        className={
+                          r.selector_tokens !== null
+                            ? 'font-semibold text-emerald-700'
+                            : 'text-slate-500'
+                        }
+                      >
+                        {r.selector_tokens !== null
+                          ? `${r.selector_tokens} tok · $${(r.measured_cost ?? 0).toFixed(6)}${
+                              r.provider_latency_ms !== null
+                                ? ` · ${r.provider_latency_ms.toFixed(0)} ms`
+                                : ''
+                            }`
+                          : 'N/A (null)'}
+                      </span>
                     </div>
                   </div>
 

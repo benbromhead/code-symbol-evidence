@@ -2,7 +2,7 @@
 
 A small comparison showing the difference between finding the right code symbol and extracting the exact lines that answer a question — letting deterministic AST search win whenever a syntax pattern is enough.
 
-**Live Demo:** [https://benbromhead.github.io/code-symbol-evidence/](https://benbromhead.github.io/code-symbol-evidence/) (runs the offline synthetic fixture replay and interactive AST/encoding explorer directly in your browser — no backend or API key needed).
+**Live Demo:** [https://benbromhead.github.io/code-symbol-evidence/](https://benbromhead.github.io/code-symbol-evidence/) (displays the live `osp-gen1` run results by default alongside a toggle to inspect the offline synthetic fixture replay and interactive AST/encoding explorer directly in your browser).
 
 ## What It Shows
 
@@ -48,6 +48,20 @@ python3 -m http.server 8000 --directory web/dist
 # Or rebuild from source:
 cd web && npm ci && npm run build
 ```
+
+## Live `osp-gen1` Run (2026-12-09)
+
+Executed sequentially against `POST /v1/extract` (`model=osp-gen1`, `effort=auto`, `return_evidence=true`) while keeping `lexical-grep` and `ast-structural` deterministic locally:
+
+| Arm | Pattern (3) | Semantic (3) | Overall (6) | Valid Spans | SymOnly | Tool Calls | Selector Calls | Selector Tokens | Cost (USD) | Provider Latency |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `lexical-grep` | 0/3 | 1/3 | **1/6** | 5/5 | 0 | 6 | 0 | `null` | `null` | `null` |
+| `ast-structural` | **3/3** | 1/3 | **4/6** | 5/5 | 2 | 6 | 0 | `null` | `null` | `null` |
+| `ast-plus-selector` | 2/3 | **3/3** | **5/6** | 5/5 | 0 | 12 | 6 | **3,856** | **$0.000116** | **458.0 ms** (6.59 s e2e) |
+
+- **Pattern split (`ast-structural` wins 3/3 with 0 selector calls):** deterministic AST answers all 3 pattern cases directly, while live `osp-gen1` has an honest miss on `case-01-pattern-legacy-call` (cites enclosing `charge_invoice` on `L32` instead of `legacy_charge(...)` on `L46`).
+- **Semantic split (`ast-plus-selector` wins 3/3 vs 1/3 AST-only):** live `osp-gen1` extracts the exact cross-file billing policy lines in `src/billing/policy.py` (`L25` and `L36`) where `ast-structural` stops at entry symbols in `src/billing/discount.py`, and abstains cleanly on `case-06`.
+- Full archived outputs: [`examples/live_osp_gen1_output.txt`](examples/live_osp_gen1_output.txt) and [`examples/live_osp_gen1_report.json`](examples/live_osp_gen1_report.json).
 
 ## Sample Output (Offline Synthetic Fixture Replay)
 

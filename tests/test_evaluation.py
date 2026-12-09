@@ -156,3 +156,118 @@ def test_always_abstain_never_counts_as_recall_and_errors_are_distinct() -> None
     )
     assert bad.outcome == "invalid_span"
     assert bad.valid_span is False
+
+
+def test_tight_spans_pass_while_wrong_symbols_comments_and_wrong_lines_fail() -> None:
+    manifest = load_input_manifest()
+    gold = load_gold()
+
+    disc_py = manifest.files_by_path["src/billing/discount.py"]
+    pol_py = manifest.files_by_path["src/billing/policy.py"]
+    disc_ts = manifest.files_by_path["web/checkout/discount.ts"]
+
+    def _eval(case_id: str, doc, quote: str, start_hint: int = 0, evidence_receipts=()):
+        s = doc.text.index(quote, start_hint)
+        rec = build_receipt(
+            status="answered",
+            submitted_text=doc.text,
+            source_id=doc.source_id,
+            repo=doc.repo,
+            commit=doc.commit,
+            path=doc.path,
+            start=s,
+            end=s + len(quote),
+            quoted_text=quote,
+        )
+        return evaluate_case(
+            case_id=case_id,
+            arm="ast-plus-selector",
+            mode="live",
+            model="osp-gen1",
+            version="req_test",
+            gold=gold[case_id],
+            receipt=rec,
+            answer=quote,
+            submitted_doc=doc,
+            end_to_end_ms=50.0,
+            evidence_receipts=evidence_receipts,
+            evidence_docs_by_id={doc.source_id: doc},
+        )
+
+    # Case 02: tight "2" on web/checkout/discount.ts:L20 passes; comment L10 fails
+    ts_l20 = disc_ts.text.index("retries: 2") + len("retries: ")
+    r2_ok = _eval("case-02-pattern-ts-fetch-retries", disc_ts, "2", start_hint=ts_l20)
+    assert r2_ok.outcome == "correct_evidence"
+    assert r2_ok.cited_lines == "L20"
+
+    r2_comment = _eval("case-02-pattern-ts-fetch-retries", disc_ts, "fetchQuote(cartId, { retries: 0 })")
+    assert r2_comment.outcome == "wrong_evidence"
+
+    # Case 03: tight L15-L17 inside compute_discount passes; charge_invoice L35 fails
+    r3_ok = _eval(
+        "case-03-pattern-scoped-symbol",
+        disc_py,
+        'subtotal_cents: int,\n    *,\n    tier: str = "standard"',
+    )
+    assert r3_ok.outcome == "correct_evidence"
+    assert r3_ok.cited_lines == "L15-L17"
+
+    charge_pos = disc_py.text.index("def charge_invoice")
+    r3_wrong_fn = _eval(
+        "case-03-pattern-scoped-symbol",
+        disc_py,
+        'tier: str = "standard"',
+        start_hint=charge_pos,
+    )
+    assert r3_wrong_fn.outcome == "wrong_evidence"
+
+    # Case 04: tight L25 in policy.py passes; wrong else branch L27 fails
+    r4_ok = _eval(
+        "case-04-semantic-coupon-stacking",
+        pol_py,
+        "chosen = max(tier_discount, coupon_discount)",
+    )
+    assert r4_ok.outcome == "correct_evidence"
+    assert r4_ok.cited_lines == "L25"
+
+    r4_else = _eval(
+        "case-04-semantic-coupon-stacking",
+        pol_py,
+        "chosen = tier_discount + coupon_discount",
+    )
+    assert r4_else.outcome == "wrong_evidence"
+
+    # Case 05: tight L36 in policy.py passes; top-level constant L6 fails
+    r5_ok = _eval(
+        "case-05-semantic-settlement-floor",
+        pol_py,
+        "return max(net_cents, MIN_SETTLEMENT_CENTS)",
+    )
+    assert r5_ok.outcome == "correct_evidence"
+    assert r5_ok.cited_lines == "L36"
+
+    r5_const = _eval("case-05-semantic-settlement-floor", pol_py, "MIN_SETTLEMENT_CENTS = 50")
+    assert r5_const.outcome == "wrong_evidence"
+
+    # Case 01: wrong symbol charge_invoice (L32) MUST remain a miss EVEN IF a broad evidence span covers L32-L46
+    broad_ev_text = disc_py.text[disc_py.text.index("def charge_invoice") :]
+    broad_ev_start = disc_py.text.index("def charge_invoice")
+    broad_ev = build_receipt(
+        status="answered",
+        submitted_text=disc_py.text,
+        source_id=disc_py.source_id,
+        repo=disc_py.repo,
+        commit=disc_py.commit,
+        path=disc_py.path,
+        start=broad_ev_start,
+        end=broad_ev_start + len(broad_ev_text),
+        quoted_text=broad_ev_text,
+    )
+    r1_miss = _eval(
+        "case-01-pattern-legacy-call",
+        disc_py,
+        "charge_invoice",
+        evidence_receipts=(broad_ev,),
+    )
+    assert r1_miss.outcome == "wrong_evidence"
+    assert r1_miss.right_evidence is False

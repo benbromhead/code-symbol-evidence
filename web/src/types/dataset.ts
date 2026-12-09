@@ -1,6 +1,7 @@
 export type ArmId = 'lexical-grep' | 'ast-structural' | 'ast-plus-selector';
 export type CategoryGroup = 'pattern' | 'semantic';
 export type ReceiptStatus = 'answered' | 'abstained' | 'error' | 'ambiguous';
+export type ReportMode = 'live' | 'fixture';
 
 export interface ManifestFile {
   source_id: string;
@@ -42,6 +43,9 @@ export interface InputManifest {
 export interface AcceptableEvidence {
   path: string;
   required_substrings: string[];
+  line_start?: number;
+  line_end?: number;
+  key_substrings?: string[];
 }
 
 export interface GoldCase {
@@ -149,6 +153,9 @@ export interface CaseArmResult {
   cited_lines: string | null;
   answer: string | null;
   receipt: EvidenceReceipt;
+  evidence_receipts?: EvidenceReceipt[];
+  api_status?: string | null;
+  diagnostics_note?: string | null;
   validation_errors: string[];
   error_message: string | null;
 }
@@ -175,5 +182,6 @@ export interface DemoDataset {
   manifest: InputManifest;
   gold: GoldFile;
   results: FixtureReplayResults;
+  liveResults: FixtureReplayResults;
   repoFiles: Record<string, string>;
 }

@@ -10,7 +10,10 @@
       "acceptable_evidence": [
         {
           "path": "src/billing/discount.py",
-          "required_substrings": ["legacy_charge(net_cents, currency=currency)"]
+          "required_substrings": ["legacy_charge(net_cents, currency=currency)"],
+          "line_start": 46,
+          "line_end": 46,
+          "key_substrings": ["legacy_charge"]
         }
       ],
       "cheaper_baseline_expected_winner": "ast-structural",
@@ -24,7 +27,10 @@
       "acceptable_evidence": [
         {
           "path": "web/checkout/discount.ts",
-          "required_substrings": ["fetchQuote(cartId, { retries: 2 })"]
+          "required_substrings": ["fetchQuote(cartId, { retries: 2 })"],
+          "line_start": 20,
+          "line_end": 20,
+          "key_substrings": ["retries: 2", "2"]
         }
       ],
       "cheaper_baseline_expected_winner": "ast-structural",
@@ -38,7 +44,10 @@
       "acceptable_evidence": [
         {
           "path": "src/billing/discount.py",
-          "required_substrings": ["def compute_discount(", "tier: str = \"standard\"", "coupon_applied: bool = False"]
+          "required_substrings": ["def compute_discount(", "tier: str = \"standard\"", "coupon_applied: bool = False"],
+          "line_start": 14,
+          "line_end": 19,
+          "key_substrings": ["tier: str = \"standard\""]
         }
       ],
       "cheaper_baseline_expected_winner": "ast-structural",
@@ -52,7 +61,10 @@
       "acceptable_evidence": [
         {
           "path": "src/billing/policy.py",
-          "required_substrings": ["ALLOW_COUPON_STACKING_FOR_ENTERPRISE", "max(tier_discount, coupon_discount)"]
+          "required_substrings": ["ALLOW_COUPON_STACKING_FOR_ENTERPRISE", "max(tier_discount, coupon_discount)"],
+          "line_start": 24,
+          "line_end": 25,
+          "key_substrings": ["max(tier_discount, coupon_discount)"]
         }
       ],
       "entry_symbol_path": "src/billing/discount.py",
@@ -68,7 +80,10 @@
       "acceptable_evidence": [
         {
           "path": "src/billing/policy.py",
-          "required_substrings": ["if net_cents <= 0:", "max(net_cents, MIN_SETTLEMENT_CENTS)"]
+          "required_substrings": ["if net_cents <= 0:", "max(net_cents, MIN_SETTLEMENT_CENTS)"],
+          "line_start": 34,
+          "line_end": 36,
+          "key_substrings": ["max(net_cents, MIN_SETTLEMENT_CENTS)"]
         }
       ],
       "entry_symbol_path": "src/billing/discount.py",
