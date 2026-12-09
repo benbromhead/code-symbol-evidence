@@ -66,7 +66,7 @@ All live metrics below come directly from [`examples/live_osp_gen1_report.json`]
 | **Verified citations** | **5/5 (100%)** match source lines | 0 mismatched citations; 1 clean abstention on `case-06-semantic-absent-tax-exemption` |
 | **Measured input tokens** | **3,856 tokens** (771.2 / success) | 1,667 pattern + 2,189 semantic (`null` on local baselines) |
 | **Measured USD cost** | **$0.000116** (`$0.00011568` total) | `$0.000050` pattern + `$0.000066` semantic |
-| **Provider compute vs. E2E latency** | **458.0 ms** provider (`76.3 ms`/call) vs. **6.59 s** E2E (`1,097.7 ms`/call) | Local baselines: `0.6 ms` (`lexical-grep`) / `1.8 ms` (`ast-structural`) total |
+| **Provider compute vs. E2E latency** | **308.8 ms** provider (`51.5 ms`/call) vs. **4.94 s** E2E (`823.5 ms`/call) | Local baselines: `0.6 ms` (`lexical-grep`) / `1.9 ms` (`ast-structural`) total |
 | **Lookup input footprint** | **13,688** input chars across 6 calls | 5,867 pattern + 7,821 semantic (character counts, not downstream LLM tokens) |
 
 ### Arm-by-Arm Breakdown (`examples/live_osp_gen1_report.json`)
@@ -75,7 +75,7 @@ All live metrics below come directly from [`examples/live_osp_gen1_report.json`]
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `lexical-grep` | 0/3 | 1/3 | **1/6** | 5/5 | 0 | 6 | 0 | `null` | `null` | `null` |
 | `ast-structural` | **3/3** | 1/3 | **4/6** | 5/5 | 2 | 6 | 0 | `null` | `null` | `null` |
-| `ast-plus-selector` | 2/3 | **3/3** | **5/6** | 5/5 | 0 | 12 | 6 | **3,856** | **$0.000116** | **458.0 ms** (6.59 s e2e) |
+| `ast-plus-selector` | 2/3 | **3/3** | **5/6** | 5/5 | 0 | 12 | 6 | **3,856** | **$0.000116** | **308.8 ms** (4.94 s e2e) |
 
 - **Pattern split (`ast-structural` wins 3/3 with 0 AI calls):** local AST search answers all 3 syntax/call-site questions directly for free, while live `osp-gen1` has an honest miss on `case-01-pattern-legacy-call` (cites enclosing `charge_invoice` on `L32` instead of `legacy_charge(...)` on `L46`).
 - **Semantic split (`ast-plus-selector` wins 3/3 vs. 1/3 AST-only):** live `osp-gen1` extracts the cross-file billing policy lines in `src/billing/policy.py` (`L25` and `L36`) where `ast-structural` stops at entry symbols in `src/billing/discount.py`, and abstains cleanly on `case-06`.
