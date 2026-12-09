@@ -10,6 +10,7 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { EncodingOffsetStrip } from './components/EncodingOffsetStrip';
+import { OspExplainerCard } from './components/OspExplainerCard';
 import { RepoCaseExplorer } from './components/RepoCaseExplorer';
 import { SplitChartsSection } from './components/SplitChartsSection';
 import type { CaseArmResult, FixtureReplayResults, ReportMode } from './types/dataset';
@@ -123,6 +124,8 @@ export function App() {
 
       {/* Main Dashboard Container */}
       <main className="mx-auto max-w-[1400px] space-y-5 px-6 py-5">
+        <OspExplainerCard liveResults={DEMO_DATASET.liveResults} />
+
         {/* Top KPI Strip */}
         <section aria-label="Headline Metrics" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">

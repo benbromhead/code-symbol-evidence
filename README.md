@@ -49,9 +49,29 @@ python3 -m http.server 8000 --directory web/dist
 cd web && npm ci && npm run build
 ```
 
-## Live `osp-gen1` Run (2026-12-09)
+## How `osp-gen1` is used
 
-Executed sequentially against `POST /v1/extract` (`model=osp-gen1`, `effort=auto`, `return_evidence=true`) while keeping `lexical-grep` and `ast-structural` deterministic locally:
+`code-symbol-evidence` pairs deterministic AST search with `osp-gen1` only on the narrowed candidate files, showing where plain syntax matching already wins and where semantic span selection adds value:
+
+1. **Input:** Deterministic AST search locates the entry symbol and follows local imports to narrow the repository down to 1–2 candidate files (skipping generated stubs). Those normalized UTF-8 files and the question are sent to `POST /v1/extract` (`model="osp-gen1"`, `effort="auto"`, `return_evidence=true`).
+2. **Exact-span extraction:** `osp-gen1` returns exact Unicode character offsets (`[start, end)`) and supporting evidence spans across the candidate files, or abstains (`empty`) when the requested rule does not exist.
+3. **Verified result vs. baselines:** Every span is verified locally against the source text and compared against `lexical-grep` and `ast-structural` separately on **Pattern** vs. **Semantic** tasks — letting deterministic AST win pattern lookups with zero API calls, while `osp-gen1` resolves cross-file policy lines that AST stops short of.
+
+## Measured `osp-gen1` performance (2026-12-09)
+
+All live metrics below come directly from [`examples/live_osp_gen1_report.json`](examples/live_osp_gen1_report.json) (6 sequential calls to `POST /v1/extract`, `model=osp-gen1`, `effort=auto`, `return_evidence=true`). Character counts measure exact text length and are **not** equated to unmeasured downstream LLM tokens.
+
+| Metric | Measured Value (`ast-plus-selector`) | Baseline Comparison / Notes |
+| --- | --- | --- |
+| **Endpoint & calls** | 6 calls to `POST /v1/extract` (12 total tool calls) | `ast-structural` & `lexical-grep`: 0 API calls (6 local tool calls each) |
+| **Live score** | **5/6 overall** (**2/3** pattern, **3/3** semantic) | `ast-structural`: **4/6** (**3/3** pattern, **1/3** semantic) · `lexical-grep`: **1/6** (**0/3** pattern, **1/3** semantic) |
+| **Valid-span rate** | **5/5 (100%)** of emitted spans | 0 invalid spans; 1 clean abstention on `case-06-semantic-absent-tax-exemption` |
+| **Measured input tokens** | **3,856 tokens** (771.2 / success) | 1,667 pattern + 2,189 semantic (`null` on local baselines) |
+| **Measured USD cost** | **$0.000116** (`$0.00011568` total) | `$0.000050` pattern + `$0.000066` semantic |
+| **Provider compute vs. E2E latency** | **458.0 ms** provider (`76.3 ms`/call) vs. **6.59 s** E2E (`1,097.7 ms`/call) | Local baselines: `0.6 ms` (`lexical-grep`) / `1.8 ms` (`ast-structural`) total |
+| **Context-char footprint** | **13,688** selector input chars across 6 calls | 5,867 pattern + 7,821 semantic (character counts, not downstream LLM tokens) |
+
+### Arm-by-Arm Breakdown (`examples/live_osp_gen1_report.json`)
 
 | Arm | Pattern (3) | Semantic (3) | Overall (6) | Valid Spans | SymOnly | Tool Calls | Selector Calls | Selector Tokens | Cost (USD) | Provider Latency |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
