@@ -32,6 +32,7 @@ const ARM_STYLES: Record<
   ArmId,
   {
     label: string;
+    shortLabel: string;
     subtitle: string;
     dot: string;
     highlightBg: string;
@@ -40,29 +41,41 @@ const ARM_STYLES: Record<
   }
 > = {
   'lexical-grep': {
-    label: 'lexical-grep',
-    subtitle: 'Deterministic regex · no AST / no generated filter',
+    label: 'Plain text search',
+    shortLabel: 'Plain text',
+    subtitle: 'Simple regex search — hits comments & generated stubs',
     dot: 'bg-slate-400',
     highlightBg: 'bg-rose-100/90 text-rose-950',
     highlightBorder: 'border-rose-400',
     pillBg: 'bg-slate-100 text-slate-700',
   },
   'ast-structural': {
-    label: 'ast-structural',
-    subtitle: 'Local Python ast + comment-stripped TS · 0 AI calls',
+    label: 'Local AST search (free, no AI)',
+    shortLabel: 'Local AST (free)',
+    subtitle: 'Local Python/TS parser · skips generated files · 0 AI calls',
     dot: 'bg-emerald-600',
     highlightBg: 'bg-amber-100/90 text-amber-950',
     highlightBorder: 'border-amber-500',
     pillBg: 'bg-emerald-50 text-emerald-800',
   },
   'ast-plus-selector': {
-    label: 'ast-plus-selector',
-    subtitle: 'AST candidate narrowing + osp-gen1 lookup pass',
+    label: 'AST + osp-gen1 lookup',
+    shortLabel: 'AST + osp-gen1',
+    subtitle: 'Local AST + imports narrow files → osp-gen1 finds exact logic',
     dot: 'bg-indigo-600',
     highlightBg: 'bg-indigo-100/95 text-indigo-950',
     highlightBorder: 'border-indigo-500',
     pillBg: 'bg-indigo-50 text-indigo-800',
   },
+};
+
+const CASE_SHORT_CODES: Record<string, string> = {
+  'case-01-pattern-legacy-call': 'Q1',
+  'case-02-pattern-ts-fetch-retries': 'Q2',
+  'case-03-pattern-scoped-symbol': 'Q3',
+  'case-04-semantic-coupon-stacking': 'Q4',
+  'case-05-semantic-settlement-floor': 'Q5',
+  'case-06-semantic-absent-tax-exemption': 'Q6',
 };
 
 function getOutcomeBadge(result: CaseArmResult, cheaperWinner: ArmId | null) {
@@ -72,10 +85,10 @@ function getOutcomeBadge(result: CaseArmResult, cheaperWinner: ArmId | null) {
       result.arm === 'ast-plus-selector' && cheaperWinner === 'ast-structural';
     return {
       text: isCheaperWinner
-        ? 'Correct · Cheaper Winner'
+        ? 'Correct · Free Winner'
         : losesOverhead
-          ? 'Correct · Loses Overhead'
-          : 'Correct Evidence',
+          ? 'Correct · Paid Extra AI Call'
+          : 'Correct Answer',
       className: isCheaperWinner
         ? 'bg-emerald-100 text-emerald-900 ring-1 ring-emerald-300'
         : losesOverhead
@@ -90,10 +103,10 @@ function getOutcomeBadge(result: CaseArmResult, cheaperWinner: ArmId | null) {
       result.arm === 'ast-plus-selector' && cheaperWinner === 'ast-structural';
     return {
       text: isCheaperWinner
-        ? 'Abstained · Cheaper Winner'
+        ? "Correct 'Not found' · Free"
         : losesOverhead
-          ? 'Abstained · Loses Overhead'
-          : 'Correct Abstention',
+          ? "Correct 'Not found' · Extra AI Call"
+          : "Correct 'Not found'",
       className: isCheaperWinner
         ? 'bg-emerald-100 text-emerald-900 ring-1 ring-emerald-300'
         : losesOverhead
@@ -104,13 +117,13 @@ function getOutcomeBadge(result: CaseArmResult, cheaperWinner: ArmId | null) {
   }
   if (result.found_right_symbol_only) {
     return {
-      text: 'Right Symbol · Wrong Lines (SymOnly)',
+      text: 'Right Symbol, Wrong File/Line',
       className: 'bg-amber-100 text-amber-950 ring-1 ring-amber-300',
       icon: 'warn' as const,
     };
   }
   return {
-    text: 'Wrong Lines Cited',
+    text: 'Real quote, wrong file/line',
     className: 'bg-rose-100 text-rose-900 ring-1 ring-rose-300',
     icon: 'fail' as const,
   };
@@ -290,28 +303,47 @@ export function RepoCaseExplorer({
 
   return (
     <section
-      aria-label="Interactive Synthetic Repo and Candidate-Set Narrowing Explorer"
-      className="rounded-xl border border-slate-200 bg-white shadow-xs"
+      aria-label="Try It Yourself: Inspect AST File Narrowing and Quoted Code"
+      className="space-y-4 rounded-2xl border border-indigo-200/80 bg-indigo-50/30 p-5"
     >
-      {/* Header & Case Picker */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center rounded-full border border-indigo-200 bg-indigo-100/80 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-indigo-800">
+              Interactive Sandbox
+            </span>
+            <h2 className="text-base font-bold tracking-tight text-slate-900">
+              Try It Yourself: Inspect AST File Narrowing &amp; Quoted Code
+            </h2>
+          </div>
+          <p className="mt-1 text-xs text-slate-600">
+            Runs locally in your browser (no API calls). Click any question below to see how local
+            AST filters out generated stubs, follows imports, and compares exact quotes from all
+            three setups.
+          </p>
+        </div>
+      </div>
+
+      <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
+      {/* Header & Question Picker */}
       <div className="border-b border-slate-200 px-5 py-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <GitBranch className="h-4 w-4 text-indigo-600" />
-            <h2 className="text-sm font-semibold text-slate-900">
-              Interactive Synthetic Repo &amp; Candidate-Set Narrowing Explorer
-            </h2>
+            <h3 className="text-sm font-semibold text-slate-900">
+              Pick a Question to Inspect
+            </h3>
           </div>
-          <span className="font-mono text-[11px] text-slate-500">
-            Click any case to compare AST candidate narrowing and the exact lines each arm cited
+          <span className="text-xs text-slate-500">
+            Click any question to inspect file filtering and exact quotes
           </span>
         </div>
 
-        {/* Grouped Case Pills */}
+        {/* Grouped Question Pills */}
         <div className="mt-3 grid grid-cols-1 gap-2.5 lg:grid-cols-2">
           <div className="rounded-lg border border-emerald-200/80 bg-emerald-50/40 p-2">
             <div className="mb-1.5 flex items-center justify-between px-1 text-[11px] font-semibold uppercase tracking-wide text-emerald-800">
-              <span>Pattern Cases (Local AST Wins 3/3 · 0 AI Calls)</span>
+              <span>Structural Questions (Local AST Wins 3/3 · 0 AI Calls)</span>
             </div>
             <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
               {patternCases.map((c) => {
@@ -329,10 +361,10 @@ export function RepoCaseExplorer({
                   >
                     <div className="flex items-center justify-between gap-1">
                       <span className="font-mono text-[11px] font-bold text-slate-900">
-                        {c.case_id.slice(0, 7).toUpperCase()}
+                        {CASE_SHORT_CODES[c.case_id] ?? c.case_id.slice(0, 7).toUpperCase()}
                       </span>
                       <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
-                        AST Wins
+                        Local AST Wins
                       </span>
                     </div>
                     <div className="mt-1 truncate text-[11px] text-slate-600">
@@ -346,7 +378,7 @@ export function RepoCaseExplorer({
 
           <div className="rounded-lg border border-indigo-200/80 bg-indigo-50/40 p-2">
             <div className="mb-1.5 flex items-center justify-between px-1 text-[11px] font-semibold uppercase tracking-wide text-indigo-900">
-              <span>Semantic Cases (Cross-File Policy + Abstention)</span>
+              <span>Cross-File Business Logic (3 Questions)</span>
             </div>
             <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
               {semanticCases.map((c) => {
@@ -365,7 +397,7 @@ export function RepoCaseExplorer({
                   >
                     <div className="flex items-center justify-between gap-1">
                       <span className="font-mono text-[11px] font-bold text-slate-900">
-                        {c.case_id.slice(0, 7).toUpperCase()}
+                        {CASE_SHORT_CODES[c.case_id] ?? c.case_id.slice(0, 7).toUpperCase()}
                       </span>
                       <span
                         className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
@@ -374,7 +406,7 @@ export function RepoCaseExplorer({
                             : 'bg-indigo-100 text-indigo-800'
                         }`}
                       >
-                        {isAbsent ? 'AST Abstains' : 'osp-gen1 Wins'}
+                        {isAbsent ? "Free 'Not found'" : 'osp-gen1 Wins'}
                       </span>
                     </div>
                     <div className="mt-1 truncate text-[11px] text-slate-600">
@@ -382,7 +414,7 @@ export function RepoCaseExplorer({
                         ? 'coupon stacking'
                         : c.case_id.includes('floor')
                           ? 'settlement floor'
-                          : 'absent VAT rule'}
+                          : 'missing VAT rule'}
                     </div>
                   </button>
                 );
@@ -398,7 +430,7 @@ export function RepoCaseExplorer({
           <div className="max-w-4xl">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-mono text-xs font-bold text-slate-900">
-                {selectedCase.case_id}
+                {CASE_SHORT_CODES[selectedCase.case_id] ?? selectedCase.case_id}
               </span>
               <span
                 className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
@@ -407,17 +439,17 @@ export function RepoCaseExplorer({
                     : 'bg-indigo-100 text-indigo-800'
                 }`}
               >
-                {selectedCase.category_group}
+                {selectedCase.category_group === 'pattern' ? 'Structural' : 'Cross-file logic'}
               </span>
               <span className="rounded-full bg-slate-200/80 px-2 py-0.5 text-[10px] font-medium text-slate-700">
-                {selectedCase.subcategory}
+                {selectedCase.subcategory.replace(/_/g, ' ')}
               </span>
             </div>
             <p className="mt-1.5 text-sm font-medium text-slate-900">{selectedCase.question}</p>
             <p className="mt-1 text-xs text-slate-600">
-              <strong className="text-slate-800">Gold expectation:</strong>{' '}
+              <strong className="text-slate-800">Reference answer:</strong>{' '}
               {goldCase.expected_status === 'abstained'
-                ? 'Clean abstention (absent feature — no evidence span should be emitted).'
+                ? "Should say 'Not found' (this feature does not exist in the codebase)."
                 : `${goldCase.expected_answer} (${goldCase.expected_path})`}
             </p>
           </div>
@@ -434,11 +466,11 @@ export function RepoCaseExplorer({
         </div>
       </div>
 
-      {/* Side-by-Side 3-Arm Comparison */}
+      {/* Side-by-Side 3-Setup Comparison */}
       <div className="border-b border-slate-200 p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            3-Arm Side-by-Side Cited Lines Comparison
+            Side-by-Side Quoted Lines Comparison
           </h3>
           {focusedArm && (
             <button
@@ -446,7 +478,7 @@ export function RepoCaseExplorer({
               onClick={() => setFocusedArm(null)}
               className="text-xs font-medium text-indigo-600 hover:text-indigo-800"
             >
-              Showing only {focusedArm} highlight · Reset to all arms
+              Showing only {ARM_STYLES[focusedArm].label} highlight · Show all setups
             </button>
           )}
         </div>
@@ -471,10 +503,8 @@ export function RepoCaseExplorer({
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <div className="flex items-center gap-1.5">
-                        <span className={`h-2.5 w-2.5 rounded-full ${style.dot}`} />
-                        <span className="font-mono text-xs font-bold text-slate-900">
-                          {style.label}
-                        </span>
+                        <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${style.dot}`} />
+                        <span className="text-xs font-bold text-slate-900">{style.label}</span>
                       </div>
                       <p className="mt-0.5 text-[11px] text-slate-500">{style.subtitle}</p>
                     </div>
@@ -492,27 +522,27 @@ export function RepoCaseExplorer({
                     {verifiedEntry?.verified && (
                       <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
                         <ShieldCheck className="h-3 w-3 text-emerald-600" />
-                        verified quote
+                        Exact quote
                       </span>
                     )}
                   </div>
 
-                  {/* Citation Metadata */}
+                  {/* Quote Metadata */}
                   <div className="mt-3 space-y-1 rounded-lg bg-slate-50 p-2.5 font-mono text-[11px] text-slate-700">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-slate-400">cited:</span>
+                      <span className="font-sans text-slate-500">Quoted:</span>
                       <span className="truncate font-semibold text-slate-900">
-                        {r.cited_path ? `${r.cited_path}:${r.cited_lines}` : 'abstained (no lines)'}
+                        {r.cited_path ? `${r.cited_path}:${r.cited_lines}` : "Said 'Not found'"}
                       </span>
                     </div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-slate-400">calls / chars:</span>
+                      <span className="font-sans text-slate-500">Calls / sent to osp-gen1:</span>
                       <span>
                         {r.tool_calls} tool · {r.selector_calls} AI · {r.selector_input_chars} ch
                       </span>
                     </div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-slate-400">live tokens/cost:</span>
+                      <span className="font-sans text-slate-500">Tokens / cost:</span>
                       <span
                         className={
                           r.selector_tokens !== null
@@ -526,7 +556,7 @@ export function RepoCaseExplorer({
                                 ? ` · ${r.provider_latency_ms.toFixed(0)} ms`
                                 : ''
                             }`
-                          : 'N/A (null)'}
+                          : '—'}
                       </span>
                     </div>
                   </div>
@@ -539,7 +569,7 @@ export function RepoCaseExplorer({
                       </pre>
                     ) : (
                       <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-4 text-center text-xs text-slate-500">
-                        Clean abstention — no code span cited.
+                        Cleanly said &apos;Not found&apos; — no lines quoted.
                       </div>
                     )}
                   </div>
@@ -547,7 +577,14 @@ export function RepoCaseExplorer({
 
                 <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2.5">
                   <span className="text-[11px] text-slate-500">
-                    quote_verified: <strong>{r.valid_span === null ? 'null' : String(r.valid_span)}</strong>
+                    Quote check:{' '}
+                    <strong>
+                      {r.valid_span === null
+                        ? "Said 'Not found'"
+                        : r.valid_span
+                          ? 'Exact quote'
+                          : 'Mismatch'}
+                    </strong>
                   </span>
                   {canInspect ? (
                     <button
@@ -599,7 +636,7 @@ export function RepoCaseExplorer({
               {candidateFlow.candidateSetSha256 ?? 'none'}
             </div>
             <div className="mt-1.5 text-[11px] text-indigo-800/90">
-              Lookup input size: <strong>{candidateFlow.selectorInputChars.toLocaleString()} chars</strong>
+              Code sent to osp-gen1: <strong>{candidateFlow.selectorInputChars.toLocaleString()} chars</strong>
             </div>
           </div>
 
@@ -673,7 +710,7 @@ export function RepoCaseExplorer({
                       {citingArms.map((a) => (
                         <span
                           key={a}
-                          title={`Cited by ${a}`}
+                          title={`Quoted by ${ARM_STYLES[a].label}`}
                           className={`h-2 w-2 rounded-full ${ARM_STYLES[a].dot}`}
                         />
                       ))}
@@ -706,20 +743,20 @@ export function RepoCaseExplorer({
               </div>
             </div>
 
-            {/* Active cited lines legend for this file */}
+            {/* Active quoted lines legend for this file */}
             <div className="flex flex-wrap items-center gap-1.5">
               {spansOnActiveFile.length > 0 ? (
                 spansOnActiveFile.map((sp) => (
                   <span
                     key={sp.arm}
-                    className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-[10px] font-semibold ${ARM_STYLES[sp.arm].highlightBg}`}
+                    className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-semibold ${ARM_STYLES[sp.arm].highlightBg}`}
                   >
                     <span className={`h-1.5 w-1.5 rounded-full ${ARM_STYLES[sp.arm].dot}`} />
-                    {sp.arm} {sp.lines}
+                    {ARM_STYLES[sp.arm].shortLabel} {sp.lines}
                   </span>
                 ))
               ) : (
-                <span className="text-[11px] text-slate-400">No arm cited this file for this case</span>
+                <span className="text-[11px] text-slate-400">No setup quoted this file for this question</span>
               )}
             </div>
           </div>
@@ -764,9 +801,10 @@ export function RepoCaseExplorer({
             </table>
           </div>
           <div className="mt-2 flex items-center justify-between text-[11px] text-slate-500">
-            <span>Highlighted lines show exactly what each arm cited back for the selected task.</span>
+            <span>Highlighted lines show exactly what each setup quoted back for the selected question.</span>
           </div>
         </div>
+      </div>
       </div>
     </section>
   );

@@ -5,18 +5,16 @@ import {
   CheckCircle2,
   Code2,
   GitCommitHorizontal,
-  Layers,
   Radio,
-  ShieldAlert,
+  XCircle,
 } from 'lucide-react';
 import { OspExplainerCard } from './components/OspExplainerCard';
 import { RepoCaseExplorer } from './components/RepoCaseExplorer';
 import { SplitChartsSection } from './components/SplitChartsSection';
-import type { CaseArmResult, FixtureReplayResults, ReportMode } from './types/dataset';
+import type { FixtureReplayResults, ReportMode } from './types/dataset';
 
 export function App() {
   const [reportMode, setReportMode] = useState<ReportMode>('live');
-  // Default to case-04 (signature cross-file semantic case showing all 3 arm behaviors)
   const [selectedCaseId, setSelectedCaseId] = useState<string>(
     'case-04-semantic-coupon-stacking',
   );
@@ -28,196 +26,333 @@ export function App() {
   const isLive = reportMode === 'live';
   const runDate = activeResults.executed_at_utc.slice(0, 10);
 
+  const lexSummary = activeResults.summary['lexical-grep'];
   const astSummary = activeResults.summary['ast-structural'];
   const selSummary = activeResults.summary['ast-plus-selector'];
 
-  const selRows: CaseArmResult[] = activeResults.cases.filter(
-    (c: CaseArmResult) => c.arm === 'ast-plus-selector',
-  );
-  const totalProviderMs = selRows.reduce(
-    (acc: number, r: CaseArmResult) => acc + (r.provider_latency_ms ?? 0),
-    0,
-  );
-  const totalE2eMs = selRows.reduce(
-    (acc: number, r: CaseArmResult) => acc + r.end_to_end_ms,
-    0,
-  );
+  const lexWrong =
+    lexSummary.overall.emitted_spans - lexSummary.overall.answered_correctly;
+  const selWrong =
+    selSummary.overall.emitted_spans - selSummary.overall.answered_correctly;
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
-      {/* Top Bar */}
+      {/* Header */}
       <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-3 px-6 py-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-xs">
-              <Code2 className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="font-mono text-base font-bold tracking-tight text-slate-900">
+        <div className="mx-auto max-w-[1400px] px-4 py-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-2.5 py-1 font-mono text-xs font-semibold tracking-tight text-white">
+                  <Code2 className="h-3.5 w-3.5 text-indigo-400" />
                   code-symbol-evidence
-                </h1>
-                <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 font-mono text-[11px] font-medium text-slate-600">
-                  <GitCommitHorizontal className="h-3.5 w-3.5 text-slate-400" />
-                  {manifest.repo} @ {manifest.commit.slice(0, 12)}
                 </span>
+
+                {isLive ? (
+                  <span
+                    role="status"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-900"
+                  >
+                    <Radio className="h-3.5 w-3.5 text-emerald-600" />
+                    Live osp-gen1 run · {runDate}
+                  </span>
+                ) : (
+                  <span
+                    role="status"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-900"
+                  >
+                    <AlertCircle className="h-3.5 w-3.5 text-amber-600" />
+                    Offline sample data · No API calls
+                  </span>
+                )}
+
+                <div
+                  role="group"
+                  aria-label="Choose dataset"
+                  className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-xs font-medium"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setReportMode('live')}
+                    className={`rounded-md px-3 py-1 transition ${
+                      isLive
+                        ? 'bg-emerald-700 text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Live osp-gen1 run
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setReportMode('fixture')}
+                    className={`rounded-md px-3 py-1 transition ${
+                      !isLive
+                        ? 'bg-amber-600 text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Offline sample data
+                  </button>
+                </div>
               </div>
-              <p className="text-xs text-slate-500">
-                When fast local AST search solves code navigation for free vs. when cross-file business logic needs <code className="font-mono text-slate-700">osp-gen1</code>
-              </p>
+
+              <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+                When Free Local AST Search Wins vs. When Cross-File Logic Needs{' '}
+                <code className="font-mono text-indigo-700">osp-gen1</code>
+              </h1>
+            </div>
+
+            <div
+              className="inline-flex items-center gap-2 self-start rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 font-mono text-xs text-slate-700"
+              title={`Pinned repo commit ${manifest.commit.slice(0, 12)}`}
+            >
+              <GitCommitHorizontal className="h-3.5 w-3.5 text-slate-500" />
+              <span className="font-semibold text-slate-900">{manifest.repo}</span>
+              <span className="text-slate-300">|</span>
+              <span>{manifest.files.length} files · {manifest.cases.length} questions</span>
             </div>
           </div>
 
-          {/* Dataset Toggle + Status Badge */}
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div
-              role="group"
-              aria-label="Benchmark dataset source"
-              className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-xs font-medium"
-            >
-              <button
-                type="button"
-                onClick={() => setReportMode('live')}
-                className={`rounded-md px-2.5 py-1 transition ${
-                  isLive
-                    ? 'bg-emerald-700 text-white shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Live osp-gen1 (2026-12-09)
-              </button>
-              <button
-                type="button"
-                onClick={() => setReportMode('fixture')}
-                className={`rounded-md px-2.5 py-1 transition ${
-                  !isLive
-                    ? 'bg-amber-600 text-white shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Synthetic Fixture
-              </button>
+          {/* Plain-English Story Lead */}
+          <div className="mt-3.5 rounded-xl border border-indigo-100 bg-indigo-50/50 px-4 py-3">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-800">
+              What this demo is testing
             </div>
-
-            {isLive ? (
-              <span
-                role="status"
-                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-xs font-bold tracking-wide text-emerald-900 shadow-2xs"
-              >
-                <Radio className="h-3.5 w-3.5 text-emerald-600" />
-                LIVE RUN · osp-gen1 · {runDate}
-              </span>
-            ) : (
-              <span
-                role="status"
-                className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-bold tracking-wide text-amber-900 shadow-2xs"
-              >
-                <AlertCircle className="h-3.5 w-3.5 text-amber-600" />
-                SYNTHETIC FIXTURE REPLAY · LIVE NOT RUN
-              </span>
-            )}
+            <p className="mt-1 max-w-4xl text-sm leading-relaxed text-slate-800">
+              You shouldn&apos;t call an AI model when a local parser already knows the answer.
+              Across 6 Python/TypeScript questions (3 structural symbol questions + 3 cross-file
+              business-logic questions), we compare plain text search, free local AST search, and
+              AST narrowed into <code className="font-mono font-semibold text-indigo-900">osp-gen1</code>.
+            </p>
           </div>
         </div>
       </header>
 
       {/* Main Dashboard Container */}
-      <main className="mx-auto max-w-[1400px] space-y-5 px-6 py-5">
-        <OspExplainerCard liveResults={DEMO_DATASET.liveResults} />
-
-        {/* Top KPI Strip */}
-        <section aria-label="Headline Metrics" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-            <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-              <span>Pattern Split (AST Wins Free)</span>
-              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-            </div>
-            <div className="mt-1.5 flex items-baseline gap-2">
-              <span className="font-mono text-2xl font-bold text-emerald-700">
-                {astSummary.pattern.overall_pass_count}/{astSummary.pattern.total_cases}
+      <main className="mx-auto max-w-[1400px] space-y-6 px-4 py-5 sm:px-6 lg:px-8">
+        {/* Real Live Results: What we're comparing */}
+        <section aria-label="What we are comparing" className="space-y-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <span
+                className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                  isLive
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                    : 'border-amber-200 bg-amber-50 text-amber-800'
+                }`}
+              >
+                {isLive ? 'Real Live Results' : 'Offline Sample Data'}
               </span>
-              <span className="text-xs font-medium text-slate-600">
-                vs {selSummary.pattern.overall_pass_count}/{selSummary.pattern.total_cases} AST+AI
-              </span>
+              <h2 className="text-base font-bold tracking-tight text-slate-900">
+                What we&apos;re comparing
+              </h2>
             </div>
-            <p className="mt-1 text-[11px] text-slate-500">
-              {isLive
-                ? 'Local AST beats live osp-gen1 on C01 (legacy_charge) with 0 AI calls'
-                : 'Local AST solves all 3 pattern cases & absent case with 0 AI calls'}
+            <p className="mt-0.5 text-xs text-slate-600">
+              All three setups run on the same 6 questions (3 structural symbol lookups + 3
+              cross-file business-logic questions, including 1 feature that doesn&apos;t exist).
             </p>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-            <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-              <span>Semantic Split (osp-gen1 Wins)</span>
-              <Layers className="h-4 w-4 text-indigo-600" />
-            </div>
-            <div className="mt-1.5 flex items-baseline gap-2">
-              <span className="font-mono text-2xl font-bold text-indigo-700">
-                {selSummary.semantic.overall_pass_count}/{selSummary.semantic.total_cases}
-              </span>
-              <span className="text-xs font-medium text-slate-600">
-                vs {astSummary.semantic.overall_pass_count}/{astSummary.semantic.total_cases} AST-only
-              </span>
-            </div>
-            <p className="mt-1 text-[11px] text-slate-500">
-              Cross-file policy lines extracted from <code>src/billing/policy.py</code>
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-            <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-              <span>Symbol-Only Trap (AST)</span>
-              <ShieldAlert className="h-4 w-4 text-amber-600" />
-            </div>
-            <div className="mt-1.5 flex items-baseline gap-2">
-              <span className="font-mono text-2xl font-bold text-amber-700">
-                {astSummary.overall.right_symbol_wrong_lines_count}
-              </span>
-              <span className="text-xs font-medium text-slate-600">right symbol · wrong lines</span>
-            </div>
-            <p className="mt-1 text-[11px] text-slate-500">
-              C04 &amp; C05 hit entry symbols in <code>discount.py</code> instead of policy logic
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-            <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-              <span>{isLive ? 'Live Usage (osp-gen1)' : 'Live Tokens / Measured Cost'}</span>
-              {isLive ? (
-                <Radio className="h-4 w-4 text-emerald-600" />
-              ) : (
-                <AlertCircle className="h-4 w-4 text-slate-400" />
-              )}
-            </div>
-            {isLive && selSummary.overall.total_selector_tokens !== null ? (
-              <>
-                <div className="mt-1.5 flex items-baseline gap-2">
-                  <span className="font-mono text-2xl font-bold text-emerald-700">
-                    {selSummary.overall.total_selector_tokens.toLocaleString()} tok
-                  </span>
-                  <span className="font-mono text-xs font-semibold text-slate-700">
-                    ${selSummary.overall.total_measured_cost?.toFixed(6) ?? '—'}
+          <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-3">
+            {/* Card 1: Plain text search */}
+            <div className="flex flex-col justify-between rounded-xl border border-slate-300 bg-white p-4 shadow-sm">
+              <div className="space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="h-3 w-3 shrink-0 rounded-full bg-slate-400" />
+                    <h3 className="text-sm font-bold text-slate-900">Plain text search</h3>
+                  </div>
+                  <span className="shrink-0 rounded-lg bg-slate-900 px-2.5 py-0.5 font-mono text-xs font-bold text-white">
+                    {lexSummary.overall.overall_pass_count}/{lexSummary.overall.total_cases} correct
                   </span>
                 </div>
-                <p className="mt-1 text-[11px] text-slate-500">
-                  Provider: {totalProviderMs.toFixed(0)} ms · E2E: {(totalE2eMs / 1000).toFixed(2)} s · Overall {selSummary.overall.overall_pass_count}/6
+
+                <p className="text-xs leading-relaxed text-slate-700">
+                  Simple regex search — gets tripped up by comments and generated stubs →{' '}
+                  {lexSummary.overall.overall_pass_count}/{lexSummary.overall.total_cases}
                 </p>
-              </>
-            ) : (
-              <>
-                <div className="mt-1.5 flex items-baseline gap-2">
-                  <span className="font-mono text-2xl font-bold text-slate-700">N/A</span>
-                  <span className="font-mono text-xs text-slate-500">(null · offline replay)</span>
+
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="rounded-lg border border-slate-100 bg-slate-50 px-2.5 py-1.5">
+                    <div className="text-[10px] font-medium text-slate-500">Structural (3)</div>
+                    <div className="font-mono text-sm font-bold text-rose-700">
+                      {lexSummary.pattern.overall_pass_count}/{lexSummary.pattern.total_cases}
+                    </div>
+                  </div>
+                  <div className="rounded-lg border border-slate-100 bg-slate-50 px-2.5 py-1.5">
+                    <div className="text-[10px] font-medium text-slate-500">Cross-file (3)</div>
+                    <div className="font-mono text-sm font-bold text-slate-900">
+                      {lexSummary.semantic.overall_pass_count}/{lexSummary.semantic.total_cases}
+                    </div>
+                  </div>
+                  <div className="rounded-lg border border-slate-100 bg-slate-50 px-2.5 py-1.5">
+                    <div className="text-[10px] font-medium text-slate-500">AI calls</div>
+                    <div className="font-mono text-sm font-bold text-slate-900">0</div>
+                  </div>
                 </div>
-                <p className="mt-1 text-[11px] text-slate-500">
-                  Unmeasured live API fields remain <code>null</code>; no synthetic cost claims
+
+                <div className="rounded-lg border border-slate-200/80 bg-slate-50/60 px-3 py-2 text-[11px]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-slate-600">Code sent to osp-gen1</span>
+                    <span className="font-mono text-slate-400">None (local only)</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2 text-[11px] text-slate-600">
+                <span>{lexSummary.overall.total_tool_calls} tool calls total</span>
+                <span className="inline-flex items-center gap-1">
+                  <XCircle className="h-3.5 w-3.5 text-rose-600" />
+                  <strong className="font-mono text-rose-700">{lexWrong}</strong> real quote, wrong
+                  file/line
+                </span>
+              </div>
+            </div>
+
+            {/* Card 2: Local AST search (free, no AI) */}
+            <div className="flex flex-col justify-between rounded-xl border border-emerald-300 bg-white p-4 shadow-sm">
+              <div className="space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="h-3 w-3 shrink-0 rounded-full bg-emerald-600" />
+                    <h3 className="text-sm font-bold text-slate-900">
+                      Local AST search (free, no AI)
+                    </h3>
+                  </div>
+                  <span className="shrink-0 rounded-lg bg-emerald-700 px-2.5 py-0.5 font-mono text-xs font-bold text-white">
+                    {astSummary.overall.overall_pass_count}/{astSummary.overall.total_cases} correct
+                  </span>
+                </div>
+
+                <p className="text-xs leading-relaxed text-slate-700">
+                  Parses Python/TS syntax locally and skips generated files — wins all 3/3
+                  structural questions with zero AI calls, but can&apos;t trace cross-file business
+                  logic → {astSummary.overall.overall_pass_count}/{astSummary.overall.total_cases}
                 </p>
-              </>
-            )}
+
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="rounded-lg border border-slate-100 bg-slate-50 px-2.5 py-1.5">
+                    <div className="text-[10px] font-medium text-slate-500">Structural (3)</div>
+                    <div className="font-mono text-sm font-bold text-emerald-700">
+                      {astSummary.pattern.overall_pass_count}/{astSummary.pattern.total_cases}
+                    </div>
+                  </div>
+                  <div className="rounded-lg border border-slate-100 bg-slate-50 px-2.5 py-1.5">
+                    <div className="text-[10px] font-medium text-slate-500">Cross-file (3)</div>
+                    <div className="font-mono text-sm font-bold text-amber-700">
+                      {astSummary.semantic.overall_pass_count}/{astSummary.semantic.total_cases}
+                    </div>
+                  </div>
+                  <div className="rounded-lg border border-slate-100 bg-slate-50 px-2.5 py-1.5">
+                    <div className="text-[10px] font-medium text-slate-500">AI calls</div>
+                    <div className="font-mono text-sm font-bold text-emerald-700">0</div>
+                  </div>
+                </div>
+
+                <div className="rounded-lg border border-slate-200/80 bg-slate-50/60 px-3 py-2 text-[11px]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-slate-600">Code sent to osp-gen1</span>
+                    <span className="font-mono text-slate-400">None (local only)</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2 text-[11px] text-slate-600">
+                <span>{astSummary.overall.total_tool_calls} tool calls total</span>
+                <span className="inline-flex items-center gap-1">
+                  <XCircle className="h-3.5 w-3.5 text-amber-600" />
+                  <strong className="font-mono text-amber-700">
+                    {astSummary.overall.right_symbol_wrong_lines_count}
+                  </strong>{' '}
+                  right symbol, wrong file/line
+                </span>
+              </div>
+            </div>
+
+            {/* Card 3: AST + osp-gen1 lookup */}
+            <div className="flex flex-col justify-between rounded-xl border border-indigo-300 bg-white p-4 shadow-sm">
+              <div className="space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="h-3 w-3 shrink-0 rounded-full bg-indigo-600" />
+                    <h3 className="text-sm font-bold text-slate-900">
+                      AST + <code className="font-mono text-indigo-700">osp-gen1</code> lookup
+                    </h3>
+                  </div>
+                  <span className="shrink-0 rounded-lg bg-indigo-700 px-2.5 py-0.5 font-mono text-xs font-bold text-white">
+                    {selSummary.overall.overall_pass_count}/{selSummary.overall.total_cases} correct
+                  </span>
+                </div>
+
+                <p className="text-xs leading-relaxed text-slate-700">
+                  {isLive
+                    ? 'Uses local AST + imports to narrow to the right files, then asks osp-gen1 to find the exact logic — wins all 3/3 cross-file semantic questions, honestly missed 1 pattern case live → 5/6'
+                    : 'Uses local AST + imports to narrow to the right files, then extracts the exact logic — solves all 3/3 cross-file semantic questions and 3/3 structural questions in offline sample data → 6/6'}
+                </p>
+
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="rounded-lg border border-slate-100 bg-slate-50 px-2.5 py-1.5">
+                    <div className="text-[10px] font-medium text-slate-500">Structural (3)</div>
+                    <div className="font-mono text-sm font-bold text-slate-900">
+                      {selSummary.pattern.overall_pass_count}/{selSummary.pattern.total_cases}
+                    </div>
+                  </div>
+                  <div className="rounded-lg border border-slate-100 bg-slate-50 px-2.5 py-1.5">
+                    <div className="text-[10px] font-medium text-slate-500">Cross-file (3)</div>
+                    <div className="font-mono text-sm font-bold text-indigo-700">
+                      {selSummary.semantic.overall_pass_count}/{selSummary.semantic.total_cases}
+                    </div>
+                  </div>
+                  <div className="rounded-lg border border-slate-100 bg-slate-50 px-2.5 py-1.5">
+                    <div className="text-[10px] font-medium text-slate-500">AI calls</div>
+                    <div className="font-mono text-sm font-bold text-amber-700">
+                      {selSummary.overall.total_selector_calls}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="rounded-lg border border-slate-200/80 bg-slate-50/60 px-3 py-2 text-[11px]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-slate-600">Code sent to osp-gen1</span>
+                    <span className="font-mono text-slate-700">
+                      <strong className="text-amber-800">
+                        {selSummary.overall.total_selector_input_chars.toLocaleString()} ch
+                      </strong>
+                      {isLive && selSummary.overall.total_selector_tokens !== null && (
+                        <span className="text-emerald-700">
+                          {' '}
+                          · {selSummary.overall.total_selector_tokens.toLocaleString()} tok · $
+                          {selSummary.overall.total_measured_cost?.toFixed(6)}
+                        </span>
+                      )}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2 text-[11px] text-slate-600">
+                <span>{selSummary.overall.total_tool_calls} tool calls total</span>
+                <span className="inline-flex items-center gap-1">
+                  {selWrong > 0 ? (
+                    <>
+                      <XCircle className="h-3.5 w-3.5 text-rose-600" />
+                      <strong className="font-mono text-rose-700">{selWrong}</strong> real quote,
+                      wrong file/line
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />0 wrong file/line
+                    </>
+                  )}
+                </span>
+              </div>
+            </div>
           </div>
         </section>
 
-        {/* Section 1: Pattern vs Semantic Split & Overhead Charts */}
+        <OspExplainerCard liveResults={DEMO_DATASET.liveResults} />
+
+        {/* Split Charts */}
         <SplitChartsSection
           results={activeResults}
           onSelectCase={(caseId) => {
@@ -227,7 +362,9 @@ export function App() {
           }}
         />
 
-        {/* Section 2: Interactive Synthetic Repo & Candidate-Set Narrowing Explorer */}
+        <hr className="border-slate-200" />
+
+        {/* Interactive Sandbox */}
         <div id="repo-case-explorer">
           <RepoCaseExplorer
             dataset={activeDataset}
@@ -239,14 +376,15 @@ export function App() {
 
       {/* Footer */}
       <footer className="mt-8 border-t border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-2 px-6 py-4 text-xs text-slate-500">
+        <div className="mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-slate-500 sm:px-6 lg:px-8">
           <div>
-            <strong>code-symbol-evidence</strong> · Static bundle · Fixture{' '}
-            <code className="font-mono">{manifest.fixture_id}</code> · {activeResults.condition}
+            <strong className="font-semibold text-slate-700">code-symbol-evidence</strong> · Dataset:{' '}
+            <code className="font-mono text-slate-700">
+              {isLive ? `Live osp-gen1 run (${runDate})` : 'Offline sample data'}
+            </code>
           </div>
-          <div className="font-mono text-[11px] text-slate-400">
-            Code: MIT · Synthetic Fixtures: CC0 1.0 · Live API:{' '}
-            {isLive ? `osp-gen1 (${runDate})` : 'not run'}
+          <div className="text-[11px] text-slate-400">
+            Static bundle · Code: MIT · Sample repo: CC0 1.0
           </div>
         </div>
       </footer>

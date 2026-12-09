@@ -26,18 +26,33 @@ const ARM_COLORS: Record<ArmId, string> = {
 };
 
 const ARM_LABELS: Record<ArmId, string> = {
-  'lexical-grep': 'lexical-grep',
-  'ast-structural': 'ast-structural',
-  'ast-plus-selector': 'ast-plus-selector',
+  'lexical-grep': 'Plain text search',
+  'ast-structural': 'Local AST search (free, no AI)',
+  'ast-plus-selector': 'AST + osp-gen1 lookup',
+};
+
+const ARM_SHORT_LABELS: Record<ArmId, string> = {
+  'lexical-grep': 'Plain text search',
+  'ast-structural': 'Local AST (free)',
+  'ast-plus-selector': 'AST + osp-gen1',
 };
 
 const SHORT_CASE_LABELS: Record<string, string> = {
-  'case-01-pattern-legacy-call': 'C01 Pattern\nlegacy_charge',
-  'case-02-pattern-ts-fetch-retries': 'C02 Pattern\nfetchQuote',
-  'case-03-pattern-scoped-symbol': 'C03 Pattern\nscoped def',
-  'case-04-semantic-coupon-stacking': 'C04 Semantic\nstacking',
-  'case-05-semantic-settlement-floor': 'C05 Semantic\nfloor rule',
-  'case-06-semantic-absent-tax-exemption': 'C06 Semantic\nVAT absent',
+  'case-01-pattern-legacy-call': 'Q1 legacy_charge',
+  'case-02-pattern-ts-fetch-retries': 'Q2 fetchQuote',
+  'case-03-pattern-scoped-symbol': 'Q3 scoped def',
+  'case-04-semantic-coupon-stacking': 'Q4 stacking rule',
+  'case-05-semantic-settlement-floor': 'Q5 floor rule',
+  'case-06-semantic-absent-tax-exemption': 'Q6 missing VAT',
+};
+
+const CASE_CODE_LABELS: Record<string, string> = {
+  'case-01-pattern-legacy-call': 'Q1',
+  'case-02-pattern-ts-fetch-retries': 'Q2',
+  'case-03-pattern-scoped-symbol': 'Q3',
+  'case-04-semantic-coupon-stacking': 'Q4',
+  'case-05-semantic-settlement-floor': 'Q5',
+  'case-06-semantic-absent-tax-exemption': 'Q6',
 };
 
 export function SplitChartsSection({ results, onSelectCase }: SplitChartsSectionProps) {
@@ -49,7 +64,7 @@ export function SplitChartsSection({ results, onSelectCase }: SplitChartsSection
 
   const accuracyData = [
     {
-      bucket: 'Pattern Cases (3)',
+      bucket: 'Structural (3)',
       'lexical-grep': Math.round(lex.pattern.overall_pass_rate * 100),
       'ast-structural': Math.round(ast.pattern.overall_pass_rate * 100),
       'ast-plus-selector': Math.round(sel.pattern.overall_pass_rate * 100),
@@ -58,7 +73,7 @@ export function SplitChartsSection({ results, onSelectCase }: SplitChartsSection
       selLabel: `${sel.pattern.overall_pass_count}/${sel.pattern.total_cases}`,
     },
     {
-      bucket: 'Semantic Cases (3)',
+      bucket: 'Cross-File Logic (3)',
       'lexical-grep': Math.round(lex.semantic.overall_pass_rate * 100),
       'ast-structural': Math.round(ast.semantic.overall_pass_rate * 100),
       'ast-plus-selector': Math.round(sel.semantic.overall_pass_rate * 100),
@@ -79,7 +94,7 @@ export function SplitChartsSection({ results, onSelectCase }: SplitChartsSection
 
   const callsData = (['lexical-grep', 'ast-structural', 'ast-plus-selector'] as ArmId[]).map(
     (arm) => ({
-      arm: ARM_LABELS[arm],
+      arm: ARM_SHORT_LABELS[arm],
       toolCalls: results.summary[arm].overall.total_tool_calls,
       selectorCalls: results.summary[arm].overall.total_selector_calls,
       symOnly: results.summary[arm].overall.right_symbol_wrong_lines_count,
@@ -91,7 +106,7 @@ export function SplitChartsSection({ results, onSelectCase }: SplitChartsSection
   const charsByCaseData = selectorCaseRows.map((row) => ({
     caseId: row.case_id,
     label: SHORT_CASE_LABELS[row.case_id] ?? row.case_id,
-    shortId: row.case_id.slice(0, 7).toUpperCase(),
+    shortId: CASE_CODE_LABELS[row.case_id] ?? row.case_id.slice(0, 7).toUpperCase(),
     selectorInputChars: row.selector_input_chars,
     cheaperWins: cheaperWinIds.has(row.case_id),
     category: row.category_group,
@@ -105,24 +120,24 @@ export function SplitChartsSection({ results, onSelectCase }: SplitChartsSection
     .reduce((acc, d) => acc + d.selectorInputChars, 0);
 
   return (
-    <section aria-label="Pattern vs Semantic Code Search Split Charts" className="space-y-4">
+    <section aria-label="Structural vs Cross-File Results and Overhead" className="space-y-4">
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {/* Chart 1: Pattern vs Semantic Split Accuracy */}
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+        {/* Chart 1: Structural vs Cross-File Pass Rate */}
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="mb-3 flex items-start justify-between gap-2">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <Layers className="h-4 w-4 shrink-0 text-indigo-600" />
-                <h2 className="text-sm font-semibold text-slate-900">
-                  Pattern vs. Semantic Pass Rate Split
+                <h2 className="text-sm font-bold text-slate-900">
+                  Structural vs. Cross-File Business Logic Pass Rate
                 </h2>
               </div>
               <p className="mt-0.5 text-xs text-slate-500">
-                Scored separately so deterministic AST wins on syntax patterns are never hidden
+                Scored separately so free local AST wins on syntax questions stay clear
               </p>
             </div>
             <span className="shrink-0 rounded-md bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200/80">
-              AST wins 3/3 Pattern (0 AI calls)
+              Local AST wins 3/3 structural (0 AI calls)
             </span>
           </div>
 
@@ -164,11 +179,11 @@ export function SplitChartsSection({ results, onSelectCase }: SplitChartsSection
                   verticalAlign="bottom"
                   height={28}
                   iconType="circle"
-                  wrapperStyle={{ fontSize: '12px', paddingTop: '6px' }}
+                  wrapperStyle={{ fontSize: '11px', paddingTop: '6px' }}
                 />
                 <Bar
                   dataKey="lexical-grep"
-                  name="lexical-grep"
+                  name={ARM_LABELS['lexical-grep']}
                   fill={ARM_COLORS['lexical-grep']}
                   radius={[4, 4, 0, 0]}
                   maxBarSize={36}
@@ -184,7 +199,7 @@ export function SplitChartsSection({ results, onSelectCase }: SplitChartsSection
                 </Bar>
                 <Bar
                   dataKey="ast-structural"
-                  name="ast-structural"
+                  name={ARM_LABELS['ast-structural']}
                   fill={ARM_COLORS['ast-structural']}
                   radius={[4, 4, 0, 0]}
                   maxBarSize={36}
@@ -200,7 +215,7 @@ export function SplitChartsSection({ results, onSelectCase }: SplitChartsSection
                 </Bar>
                 <Bar
                   dataKey="ast-plus-selector"
-                  name="ast-plus-selector"
+                  name={ARM_LABELS['ast-plus-selector']}
                   fill={ARM_COLORS['ast-plus-selector']}
                   radius={[4, 4, 0, 0]}
                   maxBarSize={36}
@@ -218,36 +233,38 @@ export function SplitChartsSection({ results, onSelectCase }: SplitChartsSection
             </ResponsiveContainer>
           </div>
 
-          <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3 text-xs">
+          <div className="mt-3 grid grid-cols-1 gap-2 border-t border-slate-100 pt-3 text-xs sm:grid-cols-2">
             <div className="rounded-lg bg-emerald-50/70 px-3 py-2 text-emerald-900">
-              <div className="font-semibold">Pattern Split (C01–C03)</div>
+              <div className="font-semibold">Structural Questions (Q1–Q3)</div>
               <div className="mt-0.5 text-emerald-800/90">
-                <code>ast-structural</code> solves 3/3 directly; <code>lexical-grep</code> fails 0/3 on stubs/comments.
+                <strong>Local AST search</strong> solves 3/3 directly;{' '}
+                <strong>Plain text search</strong> misses 0/3 on stubs &amp; comments.
               </div>
             </div>
             <div className="rounded-lg bg-indigo-50/70 px-3 py-2 text-indigo-950">
-              <div className="font-semibold">Semantic Split (C04–C06)</div>
+              <div className="font-semibold">Cross-File Logic (Q4–Q6)</div>
               <div className="mt-0.5 text-indigo-900/90">
-                <code>ast-plus-selector</code> solves 3/3; AST-only hits 2 <strong>SymOnly</strong> misses in <code>discount.py</code>.
+                <strong>AST + osp-gen1</strong> solves 3/3; local AST stops at entry symbols in{' '}
+                <code className="font-mono">discount.py</code> instead of policy logic.
               </div>
             </div>
           </div>
         </div>
 
-        {/* Chart 2: Tool-Call & Selector Overhead (Honest Selector Cost) */}
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+        {/* Chart 2: Tool Calls & Code Sent to osp-gen1 */}
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="mb-3 flex items-start justify-between gap-2">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <Gauge className="h-4 w-4 shrink-0 text-amber-600" />
-                <h2 className="text-sm font-semibold text-slate-900">
-                  Tool-Call &amp; Extra AI Lookup Overhead (Where Local AST Wins)
+                <h2 className="text-sm font-bold text-slate-900">
+                  Tool Calls &amp; Code Sent to osp-gen1 (Where Free AST Wins)
                 </h2>
               </div>
               <p className="mt-0.5 text-xs text-slate-500">
                 {overheadView === 'calls'
-                  ? 'ast-plus-selector pays 2x tool calls (12 vs 6) and 6 osp-gen1 calls across 6 cases'
-                  : '8,474 of 13,688 lookup input chars (62%) are spent on cases local AST already solves'}
+                  ? 'AST + osp-gen1 makes 2x tool calls (12 vs. 6) and 6 AI calls across 6 questions'
+                  : '8,474 of 13,688 chars sent to osp-gen1 (62%) are on questions free local AST already solves'}
               </p>
             </div>
             <div className="inline-flex shrink-0 rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[11px] font-medium">
@@ -271,7 +288,7 @@ export function SplitChartsSection({ results, onSelectCase }: SplitChartsSection
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                Input Chars / Case
+                Code Sent / Question
               </button>
             </div>
           </div>
@@ -288,7 +305,7 @@ export function SplitChartsSection({ results, onSelectCase }: SplitChartsSection
                   <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
                   <XAxis
                     dataKey="arm"
-                    tick={{ fill: '#334155', fontSize: 12, fontWeight: 500 }}
+                    tick={{ fill: '#334155', fontSize: 11, fontWeight: 600 }}
                     axisLine={{ stroke: '#cbd5e1' }}
                     tickLine={false}
                   />
@@ -313,7 +330,7 @@ export function SplitChartsSection({ results, onSelectCase }: SplitChartsSection
                     verticalAlign="bottom"
                     height={28}
                     iconType="circle"
-                    wrapperStyle={{ fontSize: '12px', paddingTop: '6px' }}
+                    wrapperStyle={{ fontSize: '11px', paddingTop: '6px' }}
                   />
                   <Bar
                     dataKey="toolCalls"
@@ -333,7 +350,7 @@ export function SplitChartsSection({ results, onSelectCase }: SplitChartsSection
                   </Bar>
                   <Bar
                     dataKey="selectorCalls"
-                    name="osp-gen1 Calls (Extra Overhead)"
+                    name="osp-gen1 Calls"
                     fill="#d97706"
                     radius={[4, 4, 0, 0]}
                     maxBarSize={36}
@@ -349,7 +366,7 @@ export function SplitChartsSection({ results, onSelectCase }: SplitChartsSection
                   </Bar>
                   <Bar
                     dataKey="symOnly"
-                    name="Symbol-Only Misses"
+                    name="Right Symbol, Wrong File/Line"
                     fill="#e11d48"
                     radius={[4, 4, 0, 0]}
                     maxBarSize={36}
@@ -394,16 +411,20 @@ export function SplitChartsSection({ results, onSelectCase }: SplitChartsSection
                       borderRadius: '8px',
                       fontSize: '12px',
                     }}
-                    formatter={(value: number, _name: string, props: { payload?: { cheaperWins?: boolean } }) => [
+                    formatter={(
+                      value: number,
+                      _name: string,
+                      props: { payload?: { cheaperWins?: boolean } },
+                    ) => [
                       `${value.toLocaleString()} chars`,
                       props.payload?.cheaperWins
-                        ? 'Unnecessary AI call (AST wins free)'
-                        : 'Cross-file gain (osp-gen1 wins)',
+                        ? 'Code sent to osp-gen1 (free local AST already wins)'
+                        : 'Code sent to osp-gen1 (cross-file win)',
                     ]}
                   />
                   <Bar
                     dataKey="selectorInputChars"
-                    name="osp-gen1 Input Chars"
+                    name="Code sent to osp-gen1"
                     radius={[4, 4, 0, 0]}
                     maxBarSize={42}
                     isAnimationActive={false}
@@ -431,7 +452,7 @@ export function SplitChartsSection({ results, onSelectCase }: SplitChartsSection
             <div className="flex items-center gap-1.5 text-amber-800">
               <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600" />
               <span>
-                <strong>Local AST wins with zero AI overhead in 4/6 cases:</strong>{' '}
+                <strong>Local AST wins for free on 4/6 questions:</strong>{' '}
                 {results.cheaper_baseline_wins.map((w, idx) => (
                   <span key={w.case_id}>
                     {idx > 0 ? ', ' : ''}
@@ -440,59 +461,60 @@ export function SplitChartsSection({ results, onSelectCase }: SplitChartsSection
                       onClick={() => onSelectCase?.(w.case_id)}
                       className="font-mono font-semibold underline decoration-amber-400 underline-offset-2 hover:text-amber-950"
                     >
-                      {w.case_id.slice(0, 7)}
+                      {CASE_CODE_LABELS[w.case_id] ?? w.case_id}
                     </button>
                   </span>
                 ))}
               </span>
             </div>
             <div className="font-mono text-[11px] text-slate-500">
-              Overhead chars: {wastedChars.toLocaleString()} vs value-add: {valueAddChars.toLocaleString()}
+              Unneeded AI input: {wastedChars.toLocaleString()} ch · Needed cross-file:{' '}
+              {valueAddChars.toLocaleString()} ch
             </div>
           </div>
         </div>
       </div>
 
-      {/* Honest Metrics & Live Status Bar */}
+      {/* Plain-English Summary Strip */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs shadow-xs">
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-slate-700">
           <span className="inline-flex items-center gap-1.5">
             <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
             <span>
-              <strong>Verified Citations:</strong> 5/5 (100%) across all 3 arms — showing a real quote from the entry symbol still misses cross-file policy logic
+              <strong>Exact Quotes:</strong> 5/5 (100%) across all three setups — proving a real
+              quote from the entry symbol still misses cross-file business logic.
             </span>
           </span>
           <span className="text-slate-300">|</span>
           <span>
-            <strong>Total Lookup Input:</strong>{' '}
+            <strong>Total Code Sent to osp-gen1:</strong>{' '}
             <code className="font-mono text-slate-900">13,688 chars</code> (6 calls)
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] text-slate-600">
           <span>
-            selector_tokens:{' '}
-            <strong className={sel.overall.total_selector_tokens !== null ? 'text-emerald-700' : 'text-slate-900'}>
+            Tokens:{' '}
+            <strong
+              className={
+                sel.overall.total_selector_tokens !== null ? 'text-emerald-700' : 'text-slate-500'
+              }
+            >
               {sel.overall.total_selector_tokens !== null
                 ? sel.overall.total_selector_tokens.toLocaleString()
-                : 'N/A (null)'}
+                : '—'}
             </strong>
           </span>
           <span>
-            measured_cost:{' '}
-            <strong className={sel.overall.total_measured_cost !== null ? 'text-emerald-700' : 'text-slate-900'}>
+            Cost:{' '}
+            <strong
+              className={
+                sel.overall.total_measured_cost !== null ? 'text-emerald-700' : 'text-slate-500'
+              }
+            >
               {sel.overall.total_measured_cost !== null
                 ? `$${sel.overall.total_measured_cost.toFixed(6)}`
-                : 'N/A (null)'}
+                : '—'}
             </strong>
-          </span>
-          <span
-            className={`rounded px-1.5 py-0.5 font-sans font-semibold ring-1 ${
-              results.live_api_executed
-                ? 'bg-emerald-50 text-emerald-800 ring-emerald-200'
-                : 'bg-amber-50 text-amber-800 ring-amber-200'
-            }`}
-          >
-            live_api_executed: {String(results.live_api_executed)}
           </span>
         </div>
       </div>

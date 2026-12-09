@@ -31,22 +31,24 @@ export function OspExplainerCard({ liveResults }: OspExplainerCardProps) {
 
   return (
     <section
-      aria-label="How osp-gen1 is used and measured performance"
-      className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs"
+      aria-label="How AST plus osp-gen1 works and measured live numbers"
+      className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
     >
-      {/* Top heading row */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
         <div>
           <h2 className="text-sm font-bold tracking-tight text-slate-900">
-            How <code className="rounded bg-indigo-50 px-1.5 py-0.5 font-mono text-indigo-800">osp-gen1</code> is used
+            How <code className="rounded bg-indigo-50 px-1.5 py-0.5 font-mono text-indigo-800">AST + osp-gen1</code> works
           </h2>
           <p className="mt-0.5 text-xs text-slate-600">
-            Let fast local AST search solve definitions, call sites, and signatures for free — and reserve <code className="font-mono text-slate-800">osp-gen1</code> for cross-file business logic (<code className="font-mono text-slate-800">examples/live_osp_gen1_report.json</code>).
+            Let free local AST search handle definitions, call sites, and signatures — and reserve{' '}
+            <code className="font-mono text-slate-800">osp-gen1</code> for cross-file business
+            logic. Measured from our <code className="font-mono text-slate-800">{runDate}</code>{' '}
+            live API run.
           </p>
         </div>
         <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 font-mono text-[11px] font-semibold text-indigo-900">
           <Activity className="h-3.5 w-3.5 text-indigo-600" />
-          POST /v1/extract · return_evidence=true · Measured {runDate}
+          POST /v1/extract · Measured {runDate}
         </span>
       </div>
 
@@ -59,12 +61,14 @@ export function OspExplainerCard({ liveResults }: OspExplainerCardProps) {
                 1
               </span>
               <FileText className="h-3.5 w-3.5 text-slate-600" />
-              Input
+              Narrow files with local AST
             </span>
             <ArrowRight className="hidden h-4 w-4 text-slate-400 md:block" />
           </div>
           <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
-            Deterministic AST search + local import resolution narrows the repo to 1–2 source files (skipping generated stubs) and sends them with the question to <code className="font-mono text-slate-800">POST /v1/extract</code>.
+            Local AST parsing + import resolution narrows the codebase to 1–2 real source files
+            (skipping generated stubs) before sending them with the question to{' '}
+            <code className="font-mono text-slate-800">osp-gen1</code>.
           </p>
         </div>
 
@@ -75,12 +79,14 @@ export function OspExplainerCard({ liveResults }: OspExplainerCardProps) {
                 2
               </span>
               <Cpu className="h-3.5 w-3.5 text-indigo-600" />
-              osp-gen1
+              Pull exact logic lines
             </span>
             <ArrowRight className="hidden h-4 w-4 text-indigo-400 md:block" />
           </div>
           <p className="mt-1.5 text-xs leading-relaxed text-slate-700">
-            With <code className="font-mono text-indigo-900">return_evidence=true</code>, <code className="font-mono text-indigo-900">osp-gen1</code> pulls out the relevant cross-file policy lines that answer the question — or abstains when no rule exists.
+            <code className="font-mono text-indigo-900">osp-gen1</code> reads those shortlisted
+            files and extracts the exact cross-file rule lines — or returns &quot;Not found&quot;
+            when no rule exists.
           </p>
         </div>
 
@@ -90,10 +96,11 @@ export function OspExplainerCard({ liveResults }: OspExplainerCardProps) {
               3
             </span>
             <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-            Verified Result
+            Score structural vs. cross-file
           </div>
           <p className="mt-1.5 text-xs leading-relaxed text-slate-700">
-            Cited excerpts are verified locally and scored separately on Pattern vs. Semantic splits — letting plain AST win pattern lookups with zero AI calls while <code className="font-mono text-emerald-900">osp-gen1</code> solves cross-file business logic.
+            Every quote is verified against the file and scored separately on structural symbol
+            questions vs. cross-file business logic so free local AST wins stay crystal clear.
           </p>
         </div>
       </div>
@@ -102,48 +109,55 @@ export function OspExplainerCard({ liveResults }: OspExplainerCardProps) {
       <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50/80 p-3">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
-            osp-gen1 Performance Metrics (Measured {runDate})
+            Measured Live osp-gen1 Numbers ({runDate})
           </span>
-          <span className="text-[11px] text-slate-500">
-            Lookup input: <strong className="font-mono text-slate-700">{sel.overall.total_selector_input_chars.toLocaleString()}</strong> chars across {calls} calls · Chars ≠ downstream LLM tokens
+          <span className="text-[11px] text-slate-600">
+            Code sent to osp-gen1:{' '}
+            <strong className="font-mono text-slate-800">
+              {sel.overall.total_selector_input_chars.toLocaleString()}
+            </strong>{' '}
+            chars across {calls} calls
           </span>
         </div>
 
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
           <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
-            <div className="text-[11px] font-medium text-slate-500">Endpoint &amp; Calls</div>
-            <div className="mt-0.5 font-mono text-sm font-bold text-slate-900">{calls} live calls</div>
+            <div className="text-[11px] font-medium text-slate-500">Live API Calls</div>
+            <div className="mt-0.5 font-mono text-sm font-bold text-slate-900">{calls} calls</div>
             <div className="font-mono text-[10px] text-slate-500">POST /v1/extract</div>
           </div>
 
           <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
-            <div className="text-[11px] font-medium text-slate-500">Pattern vs Semantic</div>
+            <div className="text-[11px] font-medium text-slate-500">Live Score</div>
             <div className="mt-0.5 font-mono text-sm font-bold text-indigo-700">
               {sel.overall.overall_pass_count}/{sel.overall.total_cases} live
             </div>
             <div className="text-[10px] text-slate-500">
-              {sel.semantic.overall_pass_count}/{sel.semantic.total_cases} semantic · {sel.pattern.overall_pass_count}/{sel.pattern.total_cases} pat (AST {ast.pattern.overall_pass_count}/{ast.pattern.total_cases})
+              {sel.semantic.overall_pass_count}/{sel.semantic.total_cases} cross-file ·{' '}
+              {sel.pattern.overall_pass_count}/{sel.pattern.total_cases} struct (AST{' '}
+              {ast.pattern.overall_pass_count}/{ast.pattern.total_cases})
             </div>
           </div>
 
           <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
-            <div className="text-[11px] font-medium text-slate-500">Verified Citations</div>
+            <div className="text-[11px] font-medium text-slate-500">Exact Quotes</div>
             <div className="mt-0.5 font-mono text-sm font-bold text-emerald-700">
               {validSpans}/{emittedSpans} ({validSpanPct}%)
             </div>
             <div className="text-[10px] text-slate-500">
-              {sel.overall.invalid_spans} mismatched · {sel.overall.correct_abstentions} clean abstain
+              {sel.overall.invalid_spans} mismatched · {sel.overall.correct_abstentions} correct
+              &apos;Not found&apos;
             </div>
           </div>
 
           <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
-            <div className="text-[11px] font-medium text-slate-500">Input Tokens</div>
+            <div className="text-[11px] font-medium text-slate-500">Measured Tokens</div>
             <div className="mt-0.5 font-mono text-sm font-bold text-slate-900">
               {tokens !== null ? tokens.toLocaleString() : '—'}
             </div>
             <div className="text-[10px] text-slate-500">
               {sel.overall.tokens_per_success !== null
-                ? `${sel.overall.tokens_per_success.toFixed(0)} tok / success`
+                ? `${sel.overall.tokens_per_success.toFixed(0)} tok / win`
                 : 'API measured'}
             </div>
           </div>
@@ -157,12 +171,12 @@ export function OspExplainerCard({ liveResults }: OspExplainerCardProps) {
           </div>
 
           <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
-            <div className="text-[11px] font-medium text-slate-500">Provider vs E2E</div>
+            <div className="text-[11px] font-medium text-slate-500">Provider Latency</div>
             <div className="mt-0.5 font-mono text-sm font-bold text-slate-900">
               {totalProviderMs.toFixed(1)} ms
             </div>
             <div className="text-[10px] text-slate-500">
-              {avgProviderMs.toFixed(1)} ms/call · {totalE2eSec.toFixed(2)} s e2e
+              {avgProviderMs.toFixed(1)} ms/call · {totalE2eSec.toFixed(2)} s total
             </div>
           </div>
         </div>
