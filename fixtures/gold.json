@@ -1,0 +1,89 @@
+{
+  "fixture_id": "code-symbol-evidence-v1",
+  "note": "Hand-labelled gold outcomes kept strictly separate from fixtures/manifest.json inputs.",
+  "cases": {
+    "case-01-pattern-legacy-call": {
+      "category_group": "pattern",
+      "expected_status": "answered",
+      "expected_path": "src/billing/discount.py",
+      "expected_answer": "legacy_charge(net_cents, currency=currency) in src/billing/discount.py",
+      "acceptable_evidence": [
+        {
+          "path": "src/billing/discount.py",
+          "required_substrings": ["legacy_charge(net_cents, currency=currency)"]
+        }
+      ],
+      "cheaper_baseline_expected_winner": "ast-structural",
+      "notes": "Simple Python AST call pattern. ast-structural answers directly with 0 selector calls; lexical-grep hits generated string literal."
+    },
+    "case-02-pattern-ts-fetch-retries": {
+      "category_group": "pattern",
+      "expected_status": "answered",
+      "expected_path": "web/checkout/discount.ts",
+      "expected_answer": "retries: 2 in web/checkout/discount.ts",
+      "acceptable_evidence": [
+        {
+          "path": "web/checkout/discount.ts",
+          "required_substrings": ["fetchQuote(cartId, { retries: 2 })"]
+        }
+      ],
+      "cheaper_baseline_expected_winner": "ast-structural",
+      "notes": "Simple TypeScript structural call pattern skipping @generated copy and comment. ast-structural wins with 0 selector calls."
+    },
+    "case-03-pattern-scoped-symbol": {
+      "category_group": "pattern",
+      "expected_status": "answered",
+      "expected_path": "src/billing/discount.py",
+      "expected_answer": "compute_discount(subtotal_cents: int, *, tier: str = 'standard', coupon_applied: bool = False) -> int",
+      "acceptable_evidence": [
+        {
+          "path": "src/billing/discount.py",
+          "required_substrings": ["def compute_discount(", "tier: str = \"standard\"", "coupon_applied: bool = False"]
+        }
+      ],
+      "cheaper_baseline_expected_winner": "ast-structural",
+      "notes": "Same-name symbol exists in billing, analytics, and generated stub. Scoped AST wins directly; preceding Unicode comment makes code-point != UTF-16 != UTF-8."
+    },
+    "case-04-semantic-coupon-stacking": {
+      "category_group": "semantic",
+      "expected_status": "answered",
+      "expected_path": "src/billing/policy.py",
+      "expected_answer": "Enterprise takes only the larger single discount (max(tier_discount, coupon_discount)) because ALLOW_COUPON_STACKING_FOR_ENTERPRISE is False",
+      "acceptable_evidence": [
+        {
+          "path": "src/billing/policy.py",
+          "required_substrings": ["ALLOW_COUPON_STACKING_FOR_ENTERPRISE", "max(tier_discount, coupon_discount)"]
+        }
+      ],
+      "entry_symbol_path": "src/billing/discount.py",
+      "entry_symbol_substring": "def compute_discount(",
+      "cheaper_baseline_expected_winner": null,
+      "notes": "Cross-file semantic rule: ast-structural finds compute_discount in discount.py (right entry symbol) but the stacking branch lives in policy.py."
+    },
+    "case-05-semantic-settlement-floor": {
+      "category_group": "semantic",
+      "expected_status": "answered",
+      "expected_path": "src/billing/policy.py",
+      "expected_answer": "Non-zero invoices are clamped to at least MIN_SETTLEMENT_CENTS (50 cents), while net_cents <= 0 stays 0",
+      "acceptable_evidence": [
+        {
+          "path": "src/billing/policy.py",
+          "required_substrings": ["if net_cents <= 0:", "max(net_cents, MIN_SETTLEMENT_CENTS)"]
+        }
+      ],
+      "entry_symbol_path": "src/billing/discount.py",
+      "entry_symbol_substring": "apply_settlement_floor(",
+      "cheaper_baseline_expected_winner": null,
+      "notes": "Cross-file semantic rule: ast-structural locates the call site apply_settlement_floor(...) in discount.py, not the floor rule in policy.py."
+    },
+    "case-06-semantic-absent-tax-exemption": {
+      "category_group": "semantic",
+      "expected_status": "abstained",
+      "expected_path": null,
+      "expected_answer": null,
+      "acceptable_evidence": [],
+      "cheaper_baseline_expected_winner": null,
+      "notes": "VAT reverse-charge tax exemption does not exist in the repository; all arms should abstain cleanly."
+    }
+  }
+}

@@ -1,0 +1,149 @@
+{
+  "fixture_id": "code-symbol-evidence-v1",
+  "description": "Small Python + TypeScript toy repository with same-name symbols across scopes, generated copies, and cross-file billing policies.",
+  "repo": "local-fixture/payflow-service",
+  "commit": "c60f4a19e2d8b731a4c5e9012f8d6a3b7c1e9042",
+  "text_normalization": "CRLF/CR converted to LF (\\n); UTF-8 decoded; offsets in Unicode code points (Python str index)",
+  "files": [
+    {
+      "source_id": "payflow-service@c60f4a19:generated/billing/discount_pb_stub.py",
+      "path": "generated/billing/discount_pb_stub.py",
+      "language": "python",
+      "scope": "generated",
+      "is_generated": true,
+      "sha256": "a378f89c6a02adb64d5b683d05fc98db6d390f25b83ad92342257b5e74dd312a"
+    },
+    {
+      "source_id": "payflow-service@c60f4a19:generated/web/discount.gen.ts",
+      "path": "generated/web/discount.gen.ts",
+      "language": "typescript",
+      "scope": "generated",
+      "is_generated": true,
+      "sha256": "556809cd1a545825a52804793673729d75b7b4b8c9cf2a4892151353ed7d584c"
+    },
+    {
+      "source_id": "payflow-service@c60f4a19:src/analytics/discount.py",
+      "path": "src/analytics/discount.py",
+      "language": "python",
+      "scope": "analytics",
+      "is_generated": false,
+      "sha256": "ffbda6e677e30ec68915689bad3071ee48cf9704fc683ddcfa8a84c748accd9e"
+    },
+    {
+      "source_id": "payflow-service@c60f4a19:src/billing/discount.py",
+      "path": "src/billing/discount.py",
+      "language": "python",
+      "scope": "billing",
+      "is_generated": false,
+      "sha256": "54c07880f39430dde6090baf9a986cd4f4523497668dff20bde5597b45448ce1"
+    },
+    {
+      "source_id": "payflow-service@c60f4a19:src/billing/policy.py",
+      "path": "src/billing/policy.py",
+      "language": "python",
+      "scope": "billing",
+      "is_generated": false,
+      "sha256": "9fdd61c8b18d060ddfc5128266b1268bbd548b14986fe00e2b9a8f5f2ff19160"
+    },
+    {
+      "source_id": "payflow-service@c60f4a19:web/checkout/discount.ts",
+      "path": "web/checkout/discount.ts",
+      "language": "typescript",
+      "scope": "checkout",
+      "is_generated": false,
+      "sha256": "204b8cdcbcf077b1c3a225b0d610033c15f21339c1b9a0448b1d6c0bfea0a689"
+    }
+  ],
+  "cases": [
+    {
+      "case_id": "case-01-pattern-legacy-call",
+      "category_group": "pattern",
+      "subcategory": "simple-syntax-pattern-python",
+      "question": "Where is legacy_charge(...) invoked as an actual function call (excluding comments, strings, and generated files)?",
+      "lexical_pattern": "legacy_charge\\([^)]*\\)",
+      "ast_query": {
+        "kind": "py_call",
+        "symbol": "legacy_charge",
+        "scope_prefix": null,
+        "exclude_generated": true,
+        "ast_grep_pattern": "legacy_charge($$$ARGS)"
+      },
+      "fallback_scope_prefix": "src/billing/"
+    },
+    {
+      "case_id": "case-02-pattern-ts-fetch-retries",
+      "category_group": "pattern",
+      "subcategory": "simple-syntax-pattern-typescript",
+      "question": "In non-generated TypeScript checkout code, what retries value is passed to fetchQuote(...)?",
+      "lexical_pattern": "fetchQuote\\([^)]*\\)",
+      "ast_query": {
+        "kind": "ts_call",
+        "symbol": "fetchQuote",
+        "scope_prefix": "web/",
+        "exclude_generated": true,
+        "ast_grep_pattern": "fetchQuote($CART, { retries: $N })"
+      },
+      "fallback_scope_prefix": "web/checkout/"
+    },
+    {
+      "case_id": "case-03-pattern-scoped-symbol",
+      "category_group": "pattern",
+      "subcategory": "same-name-symbol-two-scopes",
+      "question": "In the billing scope (not analytics or generated stubs), what is the signature and default tier of compute_discount()?",
+      "lexical_pattern": "def compute_discount\\([\\s\\S]*?\\) -> int:",
+      "ast_query": {
+        "kind": "py_funcdef_header",
+        "symbol": "compute_discount",
+        "scope_prefix": "src/billing/",
+        "exclude_generated": true,
+        "ast_grep_pattern": "def compute_discount($$$PARAMS) -> int: $$$BODY"
+      },
+      "fallback_scope_prefix": "src/billing/"
+    },
+    {
+      "case_id": "case-04-semantic-coupon-stacking",
+      "category_group": "semantic",
+      "subcategory": "cross-file-semantic",
+      "question": "When an enterprise customer applies a promo coupon during billing checkout, does the billing code sum the tier and coupon discounts or take only the larger single discount?",
+      "lexical_pattern": "coupon_discount\\s*=.*",
+      "ast_query": {
+        "kind": "py_funcdef_header",
+        "symbol": "compute_discount",
+        "scope_prefix": "src/billing/",
+        "exclude_generated": true,
+        "ast_grep_pattern": "def compute_discount($$$PARAMS) -> int: $$$BODY"
+      },
+      "fallback_scope_prefix": "src/billing/"
+    },
+    {
+      "case_id": "case-05-semantic-settlement-floor",
+      "category_group": "semantic",
+      "subcategory": "cross-file-semantic",
+      "question": "After billing computes a discount, what minimum payable amount rule prevents an invoice total from dropping below the settlement floor?",
+      "lexical_pattern": ".*floors.*",
+      "ast_query": {
+        "kind": "py_call",
+        "symbol": "apply_settlement_floor",
+        "scope_prefix": "src/billing/",
+        "exclude_generated": true,
+        "ast_grep_pattern": "apply_settlement_floor($$$ARGS)"
+      },
+      "fallback_scope_prefix": "src/billing/"
+    },
+    {
+      "case_id": "case-06-semantic-absent-tax-exemption",
+      "category_group": "semantic",
+      "subcategory": "absent-feature-abstention",
+      "question": "Which function in billing handles VAT reverse-charge tax exemption certificates?",
+      "lexical_pattern": "reverse_charge|tax_exemption|vat_exempt",
+      "ast_query": {
+        "kind": "py_funcdef_header",
+        "symbol": "apply_vat_reverse_charge",
+        "scope_prefix": "src/billing/",
+        "exclude_generated": true,
+        "ast_grep_pattern": "def apply_vat_reverse_charge($$$PARAMS): $$$BODY"
+      },
+      "fallback_scope_prefix": "src/billing/"
+    }
+  ]
+}

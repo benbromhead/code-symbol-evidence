@@ -1,0 +1,55 @@
+{
+  "fixture_id": "code-symbol-evidence-v1",
+  "replay_label": "synthetic fixture replay",
+  "note": "Deterministic synthetic selector stage outputs for ast-plus-selector over AST-fixed candidate files. Not live model output.",
+  "cases": {
+    "case-01-pattern-legacy-call": {
+      "status": "answered",
+      "answer": "legacy_charge(net_cents, currency=currency)",
+      "path": "src/billing/discount.py",
+      "start": 1489,
+      "end": 1532,
+      "quoted_text": "legacy_charge(net_cents, currency=currency)"
+    },
+    "case-02-pattern-ts-fetch-retries": {
+      "status": "answered",
+      "answer": "retries: 2",
+      "path": "web/checkout/discount.ts",
+      "start": 615,
+      "end": 649,
+      "quoted_text": "fetchQuote(cartId, { retries: 2 })"
+    },
+    "case-03-pattern-scoped-symbol": {
+      "status": "answered",
+      "answer": "tier: str = \"standard\", coupon_applied: bool = False",
+      "path": "src/billing/discount.py",
+      "start": 490,
+      "end": 615,
+      "quoted_text": "def compute_discount(\n    subtotal_cents: int,\n    *,\n    tier: str = \"standard\",\n    coupon_applied: bool = False,\n) -> int:"
+    },
+    "case-04-semantic-coupon-stacking": {
+      "status": "answered",
+      "answer": "Takes only the larger single discount: max(tier_discount, coupon_discount)",
+      "path": "src/billing/policy.py",
+      "start": 565,
+      "end": 750,
+      "quoted_text": "    if tier == \"enterprise\" and not ALLOW_COUPON_STACKING_FOR_ENTERPRISE:\n        chosen = max(tier_discount, coupon_discount)\n    else:\n        chosen = tier_discount + coupon_discount"
+    },
+    "case-05-semantic-settlement-floor": {
+      "status": "answered",
+      "answer": "Enforces MIN_SETTLEMENT_CENTS (50 cents) when net_cents > 0, else 0",
+      "path": "src/billing/policy.py",
+      "start": 835,
+      "end": 1073,
+      "quoted_text": "def apply_settlement_floor(net_cents: int) -> int:\n    \"\"\"Enforce the minimum non-zero settlement floor of 50 cents while preserving zero invoices.\"\"\"\n    if net_cents <= 0:\n        return 0\n    return max(net_cents, MIN_SETTLEMENT_CENTS)"
+    },
+    "case-06-semantic-absent-tax-exemption": {
+      "status": "abstained",
+      "answer": null,
+      "path": null,
+      "start": null,
+      "end": null,
+      "quoted_text": null
+    }
+  }
+}

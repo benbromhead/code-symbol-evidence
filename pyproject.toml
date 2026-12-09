@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools==75.8.2"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "code-symbol-evidence"
+version = "0.1.0"
+description = "Compare lexical grep, deterministic AST search, and AST-narrowed exact-span selection across pattern and semantic code questions."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { file = "LICENSE" }
+authors = [{ name = "Ben" }]
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+  "pytest==8.3.5",
+]
+
+[tool.setuptools.packages.find]
+include = ["demo*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
