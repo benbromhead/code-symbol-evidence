@@ -49,7 +49,7 @@ const ARM_STYLES: Record<
   },
   'ast-structural': {
     label: 'ast-structural',
-    subtitle: 'Python ast + comment-stripped TS · 0 selector calls',
+    subtitle: 'Local Python ast + comment-stripped TS · 0 AI calls',
     dot: 'bg-emerald-600',
     highlightBg: 'bg-amber-100/90 text-amber-950',
     highlightBorder: 'border-amber-500',
@@ -57,7 +57,7 @@ const ARM_STYLES: Record<
   },
   'ast-plus-selector': {
     label: 'ast-plus-selector',
-    subtitle: 'AST candidate narrowing + evidence selector',
+    subtitle: 'AST candidate narrowing + osp-gen1 lookup pass',
     dot: 'bg-indigo-600',
     highlightBg: 'bg-indigo-100/95 text-indigo-950',
     highlightBorder: 'border-indigo-500',
@@ -110,7 +110,7 @@ function getOutcomeBadge(result: CaseArmResult, cheaperWinner: ArmId | null) {
     };
   }
   return {
-    text: 'Wrong Evidence (Valid Slice)',
+    text: 'Wrong Lines Cited',
     className: 'bg-rose-100 text-rose-900 ring-1 ring-rose-300',
     icon: 'fail' as const,
   };
@@ -303,7 +303,7 @@ export function RepoCaseExplorer({
             </h2>
           </div>
           <span className="font-mono text-[11px] text-slate-500">
-            Click any case to inspect candidate_set_sha256, arm receipts, and exact code-point spans
+            Click any case to compare AST candidate narrowing and the exact lines each arm cited
           </span>
         </div>
 
@@ -311,7 +311,7 @@ export function RepoCaseExplorer({
         <div className="mt-3 grid grid-cols-1 gap-2.5 lg:grid-cols-2">
           <div className="rounded-lg border border-emerald-200/80 bg-emerald-50/40 p-2">
             <div className="mb-1.5 flex items-center justify-between px-1 text-[11px] font-semibold uppercase tracking-wide text-emerald-800">
-              <span>Pattern Cases (AST Wins 3/3 · 0 Selector Calls)</span>
+              <span>Pattern Cases (Local AST Wins 3/3 · 0 AI Calls)</span>
             </div>
             <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
               {patternCases.map((c) => {
@@ -374,7 +374,7 @@ export function RepoCaseExplorer({
                             : 'bg-indigo-100 text-indigo-800'
                         }`}
                       >
-                        {isAbsent ? 'AST Abstains' : 'AST+Sel Wins'}
+                        {isAbsent ? 'AST Abstains' : 'osp-gen1 Wins'}
                       </span>
                     </div>
                     <div className="mt-1 truncate text-[11px] text-slate-600">
@@ -438,7 +438,7 @@ export function RepoCaseExplorer({
       <div className="border-b border-slate-200 p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            3-Arm Side-by-Side Receipt Comparison
+            3-Arm Side-by-Side Cited Lines Comparison
           </h3>
           {focusedArm && (
             <button
@@ -492,31 +492,23 @@ export function RepoCaseExplorer({
                     {verifiedEntry?.verified && (
                       <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
                         <ShieldCheck className="h-3 w-3 text-emerald-600" />
-                        slice verified
+                        verified quote
                       </span>
                     )}
                   </div>
 
-                  {/* Receipt Metadata */}
+                  {/* Citation Metadata */}
                   <div className="mt-3 space-y-1 rounded-lg bg-slate-50 p-2.5 font-mono text-[11px] text-slate-700">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-slate-400">cited:</span>
                       <span className="truncate font-semibold text-slate-900">
-                        {r.cited_path ? `${r.cited_path}:${r.cited_lines}` : 'abstained (no span)'}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-slate-400">cp_span:</span>
-                      <span>
-                        {r.receipt.start !== null && r.receipt.end !== null
-                          ? `[${r.receipt.start}, ${r.receipt.end})`
-                          : 'null'}
+                        {r.cited_path ? `${r.cited_path}:${r.cited_lines}` : 'abstained (no lines)'}
                       </span>
                     </div>
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-slate-400">calls / chars:</span>
                       <span>
-                        {r.tool_calls} tool · {r.selector_calls} sel · {r.selector_input_chars} ch
+                        {r.tool_calls} tool · {r.selector_calls} AI · {r.selector_input_chars} ch
                       </span>
                     </div>
                     <div className="flex items-center justify-between gap-2">
@@ -555,7 +547,7 @@ export function RepoCaseExplorer({
 
                 <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2.5">
                   <span className="text-[11px] text-slate-500">
-                    valid_span: <strong>{r.valid_span === null ? 'null' : String(r.valid_span)}</strong>
+                    quote_verified: <strong>{r.valid_span === null ? 'null' : String(r.valid_span)}</strong>
                   </span>
                   {canInspect ? (
                     <button
@@ -572,7 +564,7 @@ export function RepoCaseExplorer({
                       {focusedArm === arm ? 'Highlighting in Source' : 'Highlight in Source'}
                     </button>
                   ) : (
-                    <span className="text-[11px] text-slate-400">No span to inspect</span>
+                    <span className="text-[11px] text-slate-400">No lines to inspect</span>
                   )}
                 </div>
               </div>
@@ -607,7 +599,7 @@ export function RepoCaseExplorer({
               {candidateFlow.candidateSetSha256 ?? 'none'}
             </div>
             <div className="mt-1.5 text-[11px] text-indigo-800/90">
-              Selector input budget: <strong>{candidateFlow.selectorInputChars.toLocaleString()} chars</strong>
+              Lookup input size: <strong>{candidateFlow.selectorInputChars.toLocaleString()} chars</strong>
             </div>
           </div>
 
@@ -710,11 +702,11 @@ export function RepoCaseExplorer({
                 </span>
               </div>
               <div className="mt-0.5 font-mono text-[10px] text-slate-400">
-                sha256: {activeFileMeta?.sha256.slice(0, 24)}… · LF-normalized Unicode code-point indices
+                sha256: {activeFileMeta?.sha256.slice(0, 24)}…
               </div>
             </div>
 
-            {/* Active span legend for this file */}
+            {/* Active cited lines legend for this file */}
             <div className="flex flex-wrap items-center gap-1.5">
               {spansOnActiveFile.length > 0 ? (
                 spansOnActiveFile.map((sp) => (
@@ -723,7 +715,7 @@ export function RepoCaseExplorer({
                     className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-[10px] font-semibold ${ARM_STYLES[sp.arm].highlightBg}`}
                   >
                     <span className={`h-1.5 w-1.5 rounded-full ${ARM_STYLES[sp.arm].dot}`} />
-                    {sp.arm} {sp.lines} [{sp.start}, {sp.end})
+                    {sp.arm} {sp.lines}
                   </span>
                 ))
               ) : (
@@ -738,8 +730,6 @@ export function RepoCaseExplorer({
                 {sourceLines.map((line) => {
                   const segments = buildLineSegments(line.text, line.startCp, spansOnActiveFile);
                   const hasHighlight = segments.some((s) => s.arm !== null);
-                  const isUnicodeLine =
-                    activeFilePath === 'src/billing/discount.py' && line.lineNumber === 13;
 
                   return (
                     <tr
@@ -747,16 +737,11 @@ export function RepoCaseExplorer({
                       className={
                         hasHighlight
                           ? 'bg-indigo-50/40'
-                          : isUnicodeLine
-                            ? 'bg-amber-50/50'
-                            : 'hover:bg-slate-100/60'
+                          : 'hover:bg-slate-100/60'
                       }
                     >
                       <td className="w-10 select-none border-r border-slate-200/80 px-2.5 py-0.5 text-right text-[11px] text-slate-400">
                         {line.lineNumber}
-                      </td>
-                      <td className="w-14 select-none border-r border-slate-200/60 px-2 py-0.5 text-right text-[10px] text-slate-400">
-                        {line.startCp}
                       </td>
                       <td className="whitespace-pre px-3 py-0.5 text-slate-800">
                         {segments.map((seg, idx) =>
@@ -779,12 +764,7 @@ export function RepoCaseExplorer({
             </table>
           </div>
           <div className="mt-2 flex items-center justify-between text-[11px] text-slate-500">
-            <span>Left columns show 1-based line number and line-start Unicode code-point offset.</span>
-            {activeFilePath === 'src/billing/discount.py' && (
-              <span className="font-medium text-amber-800">
-                Line 13 contains astral/multi-byte chars (💳 — € ¥ →) — inspect live offsets below
-              </span>
-            )}
+            <span>Highlighted lines show exactly what each arm cited back for the selected task.</span>
           </div>
         </div>
       </div>

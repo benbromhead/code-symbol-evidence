@@ -122,7 +122,7 @@ export function SplitChartsSection({ results, onSelectCase }: SplitChartsSection
               </p>
             </div>
             <span className="shrink-0 rounded-md bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200/80">
-              AST wins 3/3 Pattern (0 sel)
+              AST wins 3/3 Pattern (0 AI calls)
             </span>
           </div>
 
@@ -241,13 +241,13 @@ export function SplitChartsSection({ results, onSelectCase }: SplitChartsSection
               <div className="flex items-center gap-2">
                 <Gauge className="h-4 w-4 shrink-0 text-amber-600" />
                 <h2 className="text-sm font-semibold text-slate-900">
-                  Tool-Call &amp; Selector Overhead (Where Selector Loses)
+                  Tool-Call &amp; Extra AI Lookup Overhead (Where Local AST Wins)
                 </h2>
               </div>
               <p className="mt-0.5 text-xs text-slate-500">
                 {overheadView === 'calls'
-                  ? 'ast-plus-selector pays 2x tool calls (12 vs 6) and 6 selector calls across 6 cases'
-                  : '8,474 of 13,688 selector input chars (62%) are paid on cases AST already solves'}
+                  ? 'ast-plus-selector pays 2x tool calls (12 vs 6) and 6 osp-gen1 calls across 6 cases'
+                  : '8,474 of 13,688 lookup input chars (62%) are spent on cases local AST already solves'}
               </p>
             </div>
             <div className="inline-flex shrink-0 rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[11px] font-medium">
@@ -260,7 +260,7 @@ export function SplitChartsSection({ results, onSelectCase }: SplitChartsSection
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                Tool &amp; Selector Calls
+                Tool &amp; AI Calls
               </button>
               <button
                 type="button"
@@ -333,7 +333,7 @@ export function SplitChartsSection({ results, onSelectCase }: SplitChartsSection
                   </Bar>
                   <Bar
                     dataKey="selectorCalls"
-                    name="Selector Calls (Extra Overhead)"
+                    name="osp-gen1 Calls (Extra Overhead)"
                     fill="#d97706"
                     radius={[4, 4, 0, 0]}
                     maxBarSize={36}
@@ -397,13 +397,13 @@ export function SplitChartsSection({ results, onSelectCase }: SplitChartsSection
                     formatter={(value: number, _name: string, props: { payload?: { cheaperWins?: boolean } }) => [
                       `${value.toLocaleString()} chars`,
                       props.payload?.cheaperWins
-                        ? 'Overhead loss (AST wins)'
-                        : 'Cross-file gain (AST+Sel wins)',
+                        ? 'Unnecessary AI call (AST wins free)'
+                        : 'Cross-file gain (osp-gen1 wins)',
                     ]}
                   />
                   <Bar
                     dataKey="selectorInputChars"
-                    name="Selector Input Chars"
+                    name="osp-gen1 Input Chars"
                     radius={[4, 4, 0, 0]}
                     maxBarSize={42}
                     isAnimationActive={false}
@@ -431,7 +431,7 @@ export function SplitChartsSection({ results, onSelectCase }: SplitChartsSection
             <div className="flex items-center gap-1.5 text-amber-800">
               <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600" />
               <span>
-                <strong>Selector loses on overhead in 4/6 cases:</strong>{' '}
+                <strong>Local AST wins with zero AI overhead in 4/6 cases:</strong>{' '}
                 {results.cheaper_baseline_wins.map((w, idx) => (
                   <span key={w.case_id}>
                     {idx > 0 ? ', ' : ''}
@@ -459,13 +459,13 @@ export function SplitChartsSection({ results, onSelectCase }: SplitChartsSection
           <span className="inline-flex items-center gap-1.5">
             <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
             <span>
-              <strong>Valid Span Rate:</strong> 5/5 (100%) on all 3 arms — proving valid slices ≠ right evidence
+              <strong>Verified Citations:</strong> 5/5 (100%) across all 3 arms — showing a real quote from the entry symbol still misses cross-file policy logic
             </span>
           </span>
           <span className="text-slate-300">|</span>
           <span>
-            <strong>Total Selector Chars:</strong>{' '}
-            <code className="font-mono text-slate-900">13,688</code> (6 calls)
+            <strong>Total Lookup Input:</strong>{' '}
+            <code className="font-mono text-slate-900">13,688 chars</code> (6 calls)
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] text-slate-600">

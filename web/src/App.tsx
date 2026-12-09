@@ -9,7 +9,6 @@ import {
   Radio,
   ShieldAlert,
 } from 'lucide-react';
-import { EncodingOffsetStrip } from './components/EncodingOffsetStrip';
 import { OspExplainerCard } from './components/OspExplainerCard';
 import { RepoCaseExplorer } from './components/RepoCaseExplorer';
 import { SplitChartsSection } from './components/SplitChartsSection';
@@ -22,7 +21,7 @@ export function App() {
     'case-04-semantic-coupon-stacking',
   );
 
-  const { manifest, repoFiles } = DEMO_DATASET;
+  const { manifest } = DEMO_DATASET;
   const activeResults: FixtureReplayResults =
     reportMode === 'live' ? DEMO_DATASET.liveResults : DEMO_DATASET.results;
   const activeDataset = { ...DEMO_DATASET, results: activeResults };
@@ -31,7 +30,6 @@ export function App() {
 
   const astSummary = activeResults.summary['ast-structural'];
   const selSummary = activeResults.summary['ast-plus-selector'];
-  const discountPyText = repoFiles['src/billing/discount.py'] ?? '';
 
   const selRows: CaseArmResult[] = activeResults.cases.filter(
     (c: CaseArmResult) => c.arm === 'ast-plus-selector',
@@ -65,7 +63,7 @@ export function App() {
                 </span>
               </div>
               <p className="text-xs text-slate-500">
-                Finding the right code symbol vs. extracting the exact lines that answer a question
+                When fast local AST search solves code navigation for free vs. when cross-file business logic needs <code className="font-mono text-slate-700">osp-gen1</code>
               </p>
             </div>
           </div>
@@ -130,7 +128,7 @@ export function App() {
         <section aria-label="Headline Metrics" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
             <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-              <span>Pattern Split (AST Wins)</span>
+              <span>Pattern Split (AST Wins Free)</span>
               <CheckCircle2 className="h-4 w-4 text-emerald-600" />
             </div>
             <div className="mt-1.5 flex items-baseline gap-2">
@@ -138,19 +136,19 @@ export function App() {
                 {astSummary.pattern.overall_pass_count}/{astSummary.pattern.total_cases}
               </span>
               <span className="text-xs font-medium text-slate-600">
-                vs {selSummary.pattern.overall_pass_count}/{selSummary.pattern.total_cases} AST+Sel
+                vs {selSummary.pattern.overall_pass_count}/{selSummary.pattern.total_cases} AST+AI
               </span>
             </div>
             <p className="mt-1 text-[11px] text-slate-500">
               {isLive
-                ? 'Deterministic AST beats live selector on C01 (legacy_charge) with 0 selector calls'
-                : 'Deterministic AST beats selector on all 3 pattern cases & absent case'}
+                ? 'Local AST beats live osp-gen1 on C01 (legacy_charge) with 0 AI calls'
+                : 'Local AST solves all 3 pattern cases & absent case with 0 AI calls'}
             </p>
           </div>
 
           <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
             <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-              <span>Semantic Split (AST+Sel Wins)</span>
+              <span>Semantic Split (osp-gen1 Wins)</span>
               <Layers className="h-4 w-4 text-indigo-600" />
             </div>
             <div className="mt-1.5 flex items-baseline gap-2">
@@ -237,9 +235,6 @@ export function App() {
             onSelectCase={setSelectedCaseId}
           />
         </div>
-
-        {/* Section 3: Interactive Encoding-Offset Strip */}
-        <EncodingOffsetStrip discountPyText={discountPyText} />
       </main>
 
       {/* Footer */}

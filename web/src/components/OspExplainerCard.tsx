@@ -41,8 +41,7 @@ export function OspExplainerCard({ liveResults }: OspExplainerCardProps) {
             How <code className="rounded bg-indigo-50 px-1.5 py-0.5 font-mono text-indigo-800">osp-gen1</code> is used
           </h2>
           <p className="mt-0.5 text-xs text-slate-600">
-            Plain-English flow for the <code className="font-mono text-slate-800">ast-plus-selector</code> arm, paired with real measured metrics from{' '}
-            <code className="font-mono text-slate-800">examples/live_osp_gen1_report.json</code>.
+            Let fast local AST search solve definitions, call sites, and signatures for free — and reserve <code className="font-mono text-slate-800">osp-gen1</code> for cross-file business logic (<code className="font-mono text-slate-800">examples/live_osp_gen1_report.json</code>).
           </p>
         </div>
         <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 font-mono text-[11px] font-semibold text-indigo-900">
@@ -81,7 +80,7 @@ export function OspExplainerCard({ liveResults }: OspExplainerCardProps) {
             <ArrowRight className="hidden h-4 w-4 text-indigo-400 md:block" />
           </div>
           <p className="mt-1.5 text-xs leading-relaxed text-slate-700">
-            With <code className="font-mono text-indigo-900">return_evidence=true</code>, <code className="font-mono text-indigo-900">osp-gen1</code> returns exact Unicode code-point offsets (<code className="font-mono text-indigo-900">[start, end)</code>) and quotes across the candidate files — or abstains when absent.
+            With <code className="font-mono text-indigo-900">return_evidence=true</code>, <code className="font-mono text-indigo-900">osp-gen1</code> pulls out the relevant cross-file policy lines that answer the question — or abstains when no rule exists.
           </p>
         </div>
 
@@ -94,7 +93,7 @@ export function OspExplainerCard({ liveResults }: OspExplainerCardProps) {
             Verified Result
           </div>
           <p className="mt-1.5 text-xs leading-relaxed text-slate-700">
-            Spans are verified locally and scored separately on Pattern vs. Semantic splits — letting plain AST win pattern lookups with zero API calls while <code className="font-mono text-emerald-900">osp-gen1</code> solves cross-file semantics.
+            Cited excerpts are verified locally and scored separately on Pattern vs. Semantic splits — letting plain AST win pattern lookups with zero AI calls while <code className="font-mono text-emerald-900">osp-gen1</code> solves cross-file business logic.
           </p>
         </div>
       </div>
@@ -106,7 +105,7 @@ export function OspExplainerCard({ liveResults }: OspExplainerCardProps) {
             osp-gen1 Performance Metrics (Measured {runDate})
           </span>
           <span className="text-[11px] text-slate-500">
-            Selector input: <strong className="font-mono text-slate-700">{sel.overall.total_selector_input_chars.toLocaleString()}</strong> chars across {calls} calls · Chars ≠ downstream LLM tokens
+            Lookup input: <strong className="font-mono text-slate-700">{sel.overall.total_selector_input_chars.toLocaleString()}</strong> chars across {calls} calls · Chars ≠ downstream LLM tokens
           </span>
         </div>
 
@@ -128,12 +127,12 @@ export function OspExplainerCard({ liveResults }: OspExplainerCardProps) {
           </div>
 
           <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
-            <div className="text-[11px] font-medium text-slate-500">Valid Spans</div>
+            <div className="text-[11px] font-medium text-slate-500">Verified Citations</div>
             <div className="mt-0.5 font-mono text-sm font-bold text-emerald-700">
               {validSpans}/{emittedSpans} ({validSpanPct}%)
             </div>
             <div className="text-[10px] text-slate-500">
-              {sel.overall.invalid_spans} invalid · {sel.overall.correct_abstentions} clean abstain
+              {sel.overall.invalid_spans} mismatched · {sel.overall.correct_abstentions} clean abstain
             </div>
           </div>
 
